@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using UniverseDemo.Core;
 
 namespace UniverseDemo.Modules.Notifier;
@@ -29,6 +33,9 @@ public sealed class NotifierModule : IModule, IModuleLifecycle
     private readonly IEventBus _eventBus;
     private readonly List<string> _notifications = [];
     private bool _initialized;
+
+    /// <summary>Trạng thái vòng đời khởi tạo của NotifierModule.</summary>
+    public bool IsInitialized => _initialized;
 
     public NotifierModule(IEventBus eventBus)
     {

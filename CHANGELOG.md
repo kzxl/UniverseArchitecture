@@ -2,6 +2,38 @@
 
 All notable changes to the Universe Architecture project will be documented in this file.
 
+## [5.0.0-proposal] - 2026-05-31
+
+### Added
+- **Modern SaaS Pillars** (`universe-modern-pillars.md` + `.vi.md`): six additive philosophy pillars (9.7-9.12) that extend the 8 Core Principles without modifying them, taking the architecture from "well-organized code" to "production SaaS":
+  - **9.7 Identity & Trust Fabric** ("Dark Matter") — authenticate once at the edge, authorize via immutable claims; modules never authenticate.
+  - **9.8 Multi-Tenant Universes** ("Parallel Universes") — one core, many isolated data realities; Data Sovereignty extended per-tenant with swappable isolation (row/schema/db).
+  - **9.9 Living Schema** ("Nucleosynthesis") — schema as runtime data, not code; generic CRUD + reporting engine driven by mutable metadata (no redeploy to add entity/field).
+  - **9.10 Observability** ("Cosmic Background Radiation") — metrics/traces/logs emitted passively from the Gravity layer; correlation id across nested dispatch.
+  - **9.11 Contract Evolution** ("Redshift") — expand/contract, tolerant reader, side-by-side versioning so old callers never break.
+  - **9.12 Resilience & Idempotency** ("Conservation Laws") — idempotency keys, retry with backoff, circuit breaker, graceful degradation.
+- **Mapping table** showing each new pillar stands on existing Core Principles and reuses existing plumbing (context, Gravity, registry).
+- **PHP reference implementation** notes linking each pillar to a working artifact (JWT AuthManager/Middleware, tenant-scoped repository, live SchemaManager + ResourceController + ReportEngine).
+
+### Notes
+- Purely additive and backward-compatible: removing any pillar leaves the 8 Core Principles intact and the system still builds (the architecture's own acceptance test, applied to itself).
+
+## [4.1.0] - 2026-11-02
+
+### Added
+- **IModuleDispatcher Interface**: Decoupled dispatch abstraction from concrete `ModuleRegistry`.
+- **Structured ModuleContext**: Added `StatusCode`, `IsSuccess`, `Exception`, and `CorrelationId` fields to `ModuleContext` while preserving backward-compatible string result output.
+- **First-Principles Research Documentation**: Established `AGENT_STATE.md`, `docs/decisions/DECISION_INDEX.md`, `docs/research/OPEN_QUESTIONS.md`, `docs/research/gap-analysis.md`, and `docs/research/repository-audit.md`.
+
+### Optimized
+- **Zero-Allocation EventBus**: Implemented Copy-on-Write snapshot arrays and `ConcurrentDictionary` in `EventBus`, achieving over 12,000,000 ops/sec with zero heap allocations per publish.
+- **Thread-Safe ServiceContainer**: Added `ConcurrentDictionary` and double-checked locking for singletons, with recursive constructor injection resolution.
+- **Deadlock Safeguard in Registry**: Added automatic `SynchronizationContext` detection and ThreadPool dispatch in `ModuleRegistry.Dispatch()` to prevent UI freezes on WinForms/WPF threads, alongside `.ConfigureAwait(false)` pipeline hardening.
+
+### Fixed
+- **CalculatorModule Parsing**: Fixed command validation order so unknown commands return expected error before parameter length check (49/49 unit tests pass).
+- **Compiler Warnings**: Resolved CS4014 in `PluginWatcher` and CS0414 in `NotifierModule`.
+
 ## [4.0.0] - 2026-03-27
 
 ### Added

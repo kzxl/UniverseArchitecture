@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Concurrent;
+using System.Linq;
+
 namespace UniverseDemo.Core;
 
 /// <summary>
@@ -18,46 +22,83 @@ public interface IEventBus
 }
 
 /// <summary>
-/// EventBus implementation — Dictionary-based, type-safe, in-process.
-/// Level 2 communication (In-Process Event Bus).
+/// EventBus implementation — Thread-safe, zero-allocation dispatch via Copy-on-Write snapshots.
+/// v4.1 Hardened: Thay thế List.ToList() allocation bằng Array Snapshot bất biến,
+/// an toàn đa luồng tuyệt đối và triệt tiêu áp lực Garbage Collection.
 /// </summary>
 public sealed class EventBus : IEventBus
 {
-    private readonly Dictionary<Type, List<Delegate>> _handlers = [];
+    private readonly ConcurrentDictionary<Type, Delegate[]> _handlers = new();
+    private readonly object _syncLock = new();
 
     public void Publish<TEvent>(TEvent @event) where TEvent : class
     {
         ArgumentNullException.ThrowIfNull(@event);
 
-        if (!_handlers.TryGetValue(typeof(TEvent), out var handlers))
+        if (!_handlers.TryGetValue(typeof(TEvent), out var handlers) || handlers.Length == 0)
             return;
 
-        // Iterate copy to allow modification during iteration
-        foreach (var handler in handlers.ToList())
-            ((Action<TEvent>)handler)(@event);
+        // Zero-allocation iteration over immutable array snapshot
+        for (int i = 0; i < handlers.Length; i++)
+        {
+            ((Action<TEvent>)handlers[i])(@event);
+        }
     }
 
     public void Subscribe<TEvent>(Action<TEvent> handler) where TEvent : class
     {
         ArgumentNullException.ThrowIfNull(handler);
 
-        if (!_handlers.TryGetValue(typeof(TEvent), out var handlers))
+        lock (_syncLock)
         {
-            handlers = [];
-            _handlers[typeof(TEvent)] = handlers;
+            var eventType = typeof(TEvent);
+            if (_handlers.TryGetValue(eventType, out var current))
+            {
+                var next = new Delegate[current.Length + 1];
+                Array.Copy(current, next, current.Length);
+                next[^1] = handler;
+                _handlers[eventType] = next;
+            }
+            else
+            {
+                _handlers[eventType] = [handler];
+            }
         }
-        handlers.Add(handler);
     }
 
     public void Unsubscribe<TEvent>(Action<TEvent> handler) where TEvent : class
     {
-        if (_handlers.TryGetValue(typeof(TEvent), out var handlers))
-            handlers.Remove(handler);
+        if (handler == null) return;
+
+        lock (_syncLock)
+        {
+            var eventType = typeof(TEvent);
+            if (!_handlers.TryGetValue(eventType, out var current))
+                return;
+
+            var index = Array.IndexOf(current, handler);
+            if (index < 0)
+                return;
+
+            if (current.Length == 1)
+            {
+                _handlers.TryRemove(eventType, out _);
+            }
+            else
+            {
+                var next = new Delegate[current.Length - 1];
+                if (index > 0)
+                    Array.Copy(current, 0, next, 0, index);
+                if (index < current.Length - 1)
+                    Array.Copy(current, index + 1, next, index, current.Length - index - 1);
+                _handlers[eventType] = next;
+            }
+        }
     }
 
     /// <summary>Số lượng event types đang có subscribers.</summary>
     public int TypeCount => _handlers.Count;
 
     /// <summary>Tổng số handlers.</summary>
-    public int HandlerCount => _handlers.Values.Sum(h => h.Count);
+    public int HandlerCount => _handlers.Values.Sum(h => h.Length);
 }

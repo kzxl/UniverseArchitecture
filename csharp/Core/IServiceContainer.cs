@@ -1,3 +1,8 @@
+using System;
+using System.Collections.Concurrent;
+using System.Linq;
+using System.Reflection;
+
 namespace UniverseDemo.Core;
 
 /// <summary>
@@ -34,12 +39,13 @@ public interface IServiceContainer
 }
 
 /// <summary>
-/// ServiceContainer — Lightweight DI container.
-/// Không thay thế Autofac/MS DI mà là demo pattern.
+/// ServiceContainer — Lightweight, Thread-safe DI container.
+/// v4.1 Hardened: ConcurrentDictionary cho thread-safety,
+/// Double-checked locking cho Singleton, và tự động Resolve Constructor Dependencies.
 /// </summary>
 public sealed class ServiceContainer : IServiceContainer
 {
-    private readonly Dictionary<Type, ServiceDescriptor> _descriptors = [];
+    private readonly ConcurrentDictionary<Type, ServiceDescriptor> _descriptors = new();
 
     public void Register<TInterface, TImpl>(Lifetime lifetime = Lifetime.Transient)
         where TInterface : class
@@ -62,17 +68,65 @@ public sealed class ServiceContainer : IServiceContainer
 
     public T? TryResolve<T>() where T : class
     {
-        if (!_descriptors.TryGetValue(typeof(T), out var descriptor))
+        return (T?)ResolveCore(typeof(T));
+    }
+
+    private object? ResolveCore(Type type)
+    {
+        if (!_descriptors.TryGetValue(type, out var descriptor))
             return null;
 
-        if (descriptor.Instance is T cached)
-            return cached;
-
-        var instance = (T)Activator.CreateInstance(descriptor.ImplType)!;
         if (descriptor.Lifetime == Lifetime.Singleton)
-            descriptor.Instance = instance;
+        {
+            if (descriptor.Instance != null)
+                return descriptor.Instance;
 
-        return instance;
+            lock (descriptor.SyncLock)
+            {
+                if (descriptor.Instance != null)
+                    return descriptor.Instance;
+
+                descriptor.Instance = CreateInstance(descriptor.ImplType);
+                return descriptor.Instance;
+            }
+        }
+
+        return CreateInstance(descriptor.ImplType);
+    }
+
+    private object CreateInstance(Type type)
+    {
+        // Try constructor injection first
+        var constructors = type.GetConstructors();
+        foreach (var ctor in constructors.OrderByDescending(c => c.GetParameters().Length))
+        {
+            var parameters = ctor.GetParameters();
+            if (parameters.Length == 0)
+                continue;
+
+            var args = new object?[parameters.Length];
+            var resolvable = true;
+
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                var paramType = parameters[i].ParameterType;
+                if (_descriptors.ContainsKey(paramType))
+                {
+                    args[i] = ResolveCore(paramType);
+                }
+                else
+                {
+                    resolvable = false;
+                    break;
+                }
+            }
+
+            if (resolvable)
+                return ctor.Invoke(args);
+        }
+
+        // Fallback to parameterless constructor
+        return Activator.CreateInstance(type)!;
     }
 
     /// <summary>Số services đã đăng ký.</summary>
@@ -83,5 +137,6 @@ public sealed class ServiceContainer : IServiceContainer
         public Type ImplType { get; } = implType;
         public Lifetime Lifetime { get; } = lifetime;
         public object? Instance { get; set; } = instance;
+        public object SyncLock { get; } = new();
     }
 }

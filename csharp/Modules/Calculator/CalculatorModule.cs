@@ -15,13 +15,17 @@ public class CalculatorModule : IModule
 
     public string Execute(string command, string[] args)
     {
+        var cmd = command.ToLower();
+        if (!Commands.Contains(cmd))
+            return $"Unknown command '{command}'. Available: {string.Join(", ", Commands)}";
+
         if (args.Length < 2)
             return "Error: need 2 numbers. Usage: calculator add 1 2";
 
         if (!double.TryParse(args[0], out var a) || !double.TryParse(args[1], out var b))
             return $"Error: invalid numbers '{args[0]}' '{args[1]}'";
 
-        return command.ToLower() switch
+        return cmd switch
         {
             "add" => $"{a} + {b} = {a + b}",
             "sub" => $"{a} - {b} = {a - b}",

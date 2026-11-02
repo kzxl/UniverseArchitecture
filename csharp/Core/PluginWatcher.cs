@@ -63,7 +63,7 @@ namespace UniverseDemo.Core
             var pluginName = Path.GetFileNameWithoutExtension(e.FullPath);
             try
             {
-                _registry.UnloadPlugin(pluginName);
+                _ = _registry.UnloadPlugin(pluginName);
                 OnPluginUnloaded?.Invoke(pluginName);
             }
             catch { /* Plugin may not have been loaded */ }
@@ -73,7 +73,7 @@ namespace UniverseDemo.Core
         {
             try
             {
-                _registry.LoadPlugin(dllPath);
+                _ = _registry.LoadPlugin(dllPath);
                 var pluginName = Path.GetFileNameWithoutExtension(dllPath);
                 OnPluginLoaded?.Invoke(pluginName);
             }

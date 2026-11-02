@@ -1,12 +1,16 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+
 namespace UniverseDemo.Core;
 
 /// <summary>
 /// Registry — Trung tâm đăng ký module.
-/// Upgraded: Tích hợp EventBus, ServiceContainer, Middleware pipeline, Lifecycle hooks.
-/// Giống vũ trụ tự tổ chức — thiên hà hình thành tự nhiên,
-/// lực hấp dẫn (middleware) tác động mọi dispatch.
+/// v4.1 Hardened: Triển khai IModuleDispatcher, triệt tiêu deadlock Sync-over-Async,
+/// tối ưu hóa pipeline với ConfigureAwait(false) và context error tracking.
 /// </summary>
-public sealed class ModuleRegistry
+public sealed class ModuleRegistry : IModuleDispatcher
 {
     private readonly Dictionary<string, IModule> _modules = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<IMiddleware> _middlewares = [];
@@ -29,13 +33,13 @@ public sealed class ModuleRegistry
     {
         // OnInitializing — trước khi đăng ký
         if (module is IModuleLifecycle lifecycle)
-            await lifecycle.OnInitializing();
+            await lifecycle.OnInitializing().ConfigureAwait(false);
 
         Register(module);
 
         // OnInitialized — sau khi đăng ký
         if (module is IModuleLifecycle lc)
-            await lc.OnInitialized();
+            await lc.OnInitialized().ConfigureAwait(false);
     }
 
     /// <summary>Thêm middleware vào pipeline. Order matters — FIFO.</summary>
@@ -43,8 +47,8 @@ public sealed class ModuleRegistry
 
     /// <summary>
     /// Dispatch command tới module, qua middleware pipeline.
-    /// ⚠️ Sync fast-path: nếu không có middleware và module là sync → chạy hoàn toàn đồng bộ.
-    /// Nếu có middleware hoặc module async → fallback sang DispatchAsync (blocking).
+    /// v4.1 Hardened: Bảo vệ chống deadlock khi chạy trên UI thread (WinForms/WPF) bằng Task.Run fallback,
+    /// đồng thời giữ fast-path đồng bộ siêu tốc khi không có middleware.
     /// </summary>
     public string Dispatch(string moduleName, string command, string[] args)
     {
@@ -59,6 +63,12 @@ public sealed class ModuleRegistry
 
             // Prefer sync execution to avoid sync-over-async deadlock
             return module.Execute(command, args);
+        }
+
+        // Safeguard against sync-over-async deadlock if executing inside a SynchronizationContext (e.g. WinForms / WPF / ASP.NET)
+        if (SynchronizationContext.Current != null)
+        {
+            return Task.Run(() => DispatchAsync(moduleName, command, args)).GetAwaiter().GetResult();
         }
 
         // Fallback to async path for middleware/nested routing
@@ -79,7 +89,7 @@ public sealed class ModuleRegistry
         if (parts.Length > 1)
         {
             if (module is INestedModule nested)
-                return await nested.SubRegistry.DispatchAsync(parts[1], command, args);
+                return await nested.SubRegistry.DispatchAsync(parts[1], command, args).ConfigureAwait(false);
             throw new InvalidOperationException($"Module '{rootModule}' does not support nested routing (Not an INestedModule).");
         }
 
@@ -92,8 +102,7 @@ public sealed class ModuleRegistry
         };
 
         // 3. Chạy pipeline (Lực hấp dẫn) → module executes at end of chain
-        // Consistent with Go/TS/Python — middleware can read context.Result after next().
-        await RunPipeline(context, module);
+        await RunPipeline(context, module).ConfigureAwait(false);
         return context.Result!;
     }
 
@@ -104,8 +113,8 @@ public sealed class ModuleRegistry
         {
             if (module is IModuleLifecycle lifecycle)
             {
-                await lifecycle.OnShuttingDown();
-                await lifecycle.OnShutdown();
+                await lifecycle.OnShuttingDown().ConfigureAwait(false);
+                await lifecycle.OnShutdown().ConfigureAwait(false);
             }
         }
     }
@@ -121,7 +130,6 @@ public sealed class ModuleRegistry
                 return _middlewares[index].InvokeAsync(context, Next);
 
             // End of pipeline → execute module. context.Result available for middleware after next().
-            // Consistent behavior across all 4 languages (C#, Go, TS, Python).
             return ExecuteModuleAndSetResult(context, module);
         }
 
@@ -130,7 +138,16 @@ public sealed class ModuleRegistry
 
     private async Task ExecuteModuleAndSetResult(ModuleContext context, IModule module)
     {
-        context.Result = await ExecuteModuleCore(module, context.Command, context.Args);
+        try
+        {
+            context.Result = await ExecuteModuleCore(module, context.Command, context.Args).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            context.Exception = ex;
+            context.StatusCode = 500;
+            throw;
+        }
     }
 
     private async Task<string> ExecuteModuleCore(IModule module, string command, string[] args,
@@ -139,7 +156,7 @@ public sealed class ModuleRegistry
         // Ưu tiên Async Execution nếu module hỗ trợ — truyền CancellationToken đúng cách
         if (module is IAsyncModule asyncModule)
         {
-            return await asyncModule.ExecuteAsync(command, args, cancellationToken);
+            return await asyncModule.ExecuteAsync(command, args, cancellationToken).ConfigureAwait(false);
         }
         
         // Fallback về sync execution
@@ -164,7 +181,7 @@ public sealed class ModuleRegistry
     {
         var modules = _pluginLoader.Load(dllPath);
         foreach (var module in modules)
-            await RegisterAsync(module);
+            await RegisterAsync(module).ConfigureAwait(false);
         return modules;
     }
 
@@ -173,7 +190,7 @@ public sealed class ModuleRegistry
     {
         var moduleNames = _pluginLoader.Unload(pluginName);
         foreach (var name in moduleNames)
-            await UnregisterAsync(name);
+            await UnregisterAsync(name).ConfigureAwait(false);
     }
 
     /// <summary>Gỡ đăng ký 1 module. Gọi lifecycle hooks nếu có.</summary>
@@ -184,8 +201,8 @@ public sealed class ModuleRegistry
 
         if (module is IModuleLifecycle lifecycle)
         {
-            await lifecycle.OnShuttingDown();
-            await lifecycle.OnShutdown();
+            await lifecycle.OnShuttingDown().ConfigureAwait(false);
+            await lifecycle.OnShutdown().ConfigureAwait(false);
         }
 
         _modules.Remove(moduleName);

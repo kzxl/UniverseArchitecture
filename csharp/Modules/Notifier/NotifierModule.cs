@@ -28,8 +28,16 @@ public sealed class GreetingEvent
 /// Demo Principle #5: Indirect Communication via EventBus.
 /// Không import Calculator hay Greeter — chỉ subscribe events.
 /// </summary>
-public sealed class NotifierModule : IModule, IModuleLifecycle
+public sealed class NotifierModule : ISecureModule, IModuleLifecycle
 {
+    private static readonly ModulePermissionPolicy Policy = new()
+    {
+        AllowedSubscribes = [nameof(CalculationPerformedEvent), nameof(GreetingEvent), nameof(Sales.OrderCreatedEvent), nameof(Inventory.StockChangedEvent)],
+    };
+
+    /// <summary>Các event mà module này dùng.</summary>
+    public ModulePermissionPolicy GetPolicy() => Policy;
+
     private readonly IEventBus _eventBus;
     private readonly List<string> _notifications = [];
     private bool _initialized;

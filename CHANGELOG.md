@@ -12,6 +12,8 @@ All notable changes to the Universe Architecture project will be documented in t
 - **Workflow instances (C#)**: `WorkflowEngine.RunAsync(workflow, instanceId)` and `ClearState(name, instanceId)`. Each instance has its own state. A finished instance does not run again.
 - **`OrderPlacingEvent` and `OrderRejectedEvent` (C# demo)**: Sales asks before it accepts an order, and Inventory reserves the stock or refuses.
 - **Tests for combined features** in `csharp/tests/CombinedBehaviorTests.cs`.
+- **Event permissions (C#)**: `ModuleRegistry.EventBusFor(name)` gives a module a bus that checks `AllowedPublishes` and `AllowedSubscribes`. `EventBus` is unchanged and has no limits, so existing hosts work as before. The demo modules declare their events.
+- **Evaluation of the architecture** in `docs/research/architecture-evaluation.md`.
 - **`WorkflowPayload.Get<T>` (C#)**: reads a payload value before and after a resume, also for complex objects.
 - **Vietnamese README** (`README.vi.md`).
 

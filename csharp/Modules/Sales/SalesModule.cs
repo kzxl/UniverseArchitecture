@@ -41,8 +41,16 @@ public sealed class OrderCreatedEvent
 /// Demo Principle #5: Indirect Communication + #6: Data Sovereignty.
 /// SalesModule KHÔNG import InventoryModule — chỉ publish event.
 /// </summary>
-public sealed class SalesModule : IModule
+public sealed class SalesModule : ISecureModule
 {
+    private static readonly ModulePermissionPolicy Policy = new()
+    {
+        AllowedPublishes = [nameof(OrderPlacingEvent), nameof(OrderRejectedEvent), nameof(OrderCreatedEvent)],
+    };
+
+    /// <summary>Các event mà module này dùng.</summary>
+    public ModulePermissionPolicy GetPolicy() => Policy;
+
     private readonly IEventBus _eventBus;
     private readonly object _sync = new(); // không giữ lock khi publish
     private readonly List<(string orderId, string productId, int qty)> _orders = [];

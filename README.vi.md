@@ -94,13 +94,22 @@ Không phải sửa file nào khác. Các ngôn ngữ còn lại có cấu trúc
 | Middleware bao quanh mỗi lệnh | ✅ | ✅ | ✅ | ✅ |
 | Middleware có thể từ chối lệnh | ✅ | ✅ | ✅ | ✅ |
 | Registry lồng nhau, ví dụ `hr.john` | ✅ | ❌ | ❌ | ❌ |
-| Phân quyền bằng claim | ✅ | ❌ | ❌ | ❌ |
+| Phân quyền bằng claim và quyền event | ✅ | ❌ | ❌ | ❌ |
 | Workflow chạy tiếp sau crash và hoàn tác khi thất bại | ✅ | ❌ | ❌ | ❌ |
 | Module async, dependency injection, plugin | ✅ | ❌ | ❌ | ❌ |
 
 ### Phân quyền (C#)
 
 Module cài đặt `ISecureModule` khai báo những claim mà người gọi phải có. `AccessControlMiddleware` kiểm tra chính sách của từng module trên đường đi của lệnh. Ứng dụng phải gán `context.Claims` trong một middleware chạy trước nó. Xem [mô hình bảo mật](docs/architecture/vi/security_model.md).
+
+### Quyền event (C#)
+
+```csharp
+var sales = new SalesModule(registry.EventBusFor("sales"));
+registry.Register(sales);
+```
+
+Chính sách của module liệt kê những event mà module được phát và nhận. Bus lấy từ `EventBusFor` từ chối mọi event khác bằng `ModulePermissionException`. `registry.EventBus` không bị giới hạn, nên chỉ dùng cho phần host.
 
 ### Workflow (C#)
 
@@ -120,7 +129,7 @@ var state = await engine.RunAsync(new OrderWorkflow(), "ORD-1");
 
 | Bộ test | Lệnh | Kết quả |
 |---|---|---|
-| C#, gồm 20 conformance test | `cd csharp/tests && dotnet test` | 113 đạt |
+| C#, gồm 20 conformance test | `cd csharp/tests && dotnet test` | 124 đạt |
 | Go conformance | `cd go && go test ./...` | 17 đạt |
 | TypeScript conformance | `cd typescript && npx tsx src/conformance/conformance.test.ts` | 27 kiểm tra đạt |
 | Python conformance | `cd python && python -m unittest conformance.test_conformance` | 18 đạt |
@@ -148,7 +157,7 @@ Các con số này gồm cả phần việc của module và thay đổi giữa 
 - **Hợp đồng dạng chuỗi**: lệnh và kết quả đều là chuỗi. Nơi gọi phải đọc nội dung mới biết lệnh có thất bại hay không.
 - **Quy tắc trải trên nhiều module**: event không bảo đảm module kia đã làm xong việc. Với C#, demo Sales và Inventory giữ hàng trước khi nhận đơn. Các ngôn ngữ khác chưa nối hai module này.
 - **Dữ liệu**: các module demo chỉ giữ dữ liệu trong bộ nhớ.
-- **Quyền event**: `AllowedPublishes` và `AllowedSubscribes` có khai báo nhưng chưa được kiểm tra.
+- **Mức tin cậy**: phân quyền và quyền event giúp phát hiện sai sót trong những module mà bạn tin tưởng. Chúng không cô lập được module cố ý phá hoại, vì mọi module chạy chung một process.
 - **Workflow**: engine chỉ chặn hai lần chạy song song của cùng một instance trong phạm vi một process.
 - **Phân tán**: adapter RabbitMQ chỉ là bản giả lập, không gửi message.
 - **.NET 8**: đã hết hỗ trợ từ ngày 10/11/2026. Việc chuyển sang .NET 10 nằm trong [roadmap](ROADMAP.md).

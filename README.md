@@ -94,13 +94,22 @@ No other file changes. The other languages use the same structure.
 | Middleware around each command | ✅ | ✅ | ✅ | ✅ |
 | Middleware that can refuse a command | ✅ | ✅ | ✅ | ✅ |
 | Nested registries, for example `hr.john` | ✅ | ❌ | ❌ | ❌ |
-| Access control with claims | ✅ | ❌ | ❌ | ❌ |
+| Access control with claims, and event permissions | ✅ | ❌ | ❌ | ❌ |
 | Workflows that resume after a crash and compensate after a failure | ✅ | ❌ | ❌ | ❌ |
 | Async modules, dependency injection, plugins | ✅ | ❌ | ❌ | ❌ |
 
 ### Access control (C#)
 
 A module that implements `ISecureModule` declares the claims that a caller needs. `AccessControlMiddleware` checks the policy of each module on the route. The host must set `context.Claims` in a middleware that runs before it. See the [security model](docs/architecture/en/security_model.md).
+
+### Event permissions (C#)
+
+```csharp
+var sales = new SalesModule(registry.EventBusFor("sales"));
+registry.Register(sales);
+```
+
+The policy of a module lists the events that it can publish and subscribe to. The bus from `EventBusFor` refuses all other events with a `ModulePermissionException`. `registry.EventBus` has no limits, so give it only to the host.
 
 ### Workflows (C#)
 
@@ -120,7 +129,7 @@ var state = await engine.RunAsync(new OrderWorkflow(), "ORD-1");
 
 | Suite | Command | Result |
 |---|---|---|
-| C#, including 20 conformance tests | `cd csharp/tests && dotnet test` | 113 passed |
+| C#, including 20 conformance tests | `cd csharp/tests && dotnet test` | 124 passed |
 | Go conformance | `cd go && go test ./...` | 17 passed |
 | TypeScript conformance | `cd typescript && npx tsx src/conformance/conformance.test.ts` | 27 checks passed |
 | Python conformance | `cd python && python -m unittest conformance.test_conformance` | 18 passed |
@@ -148,7 +157,7 @@ These numbers include the work of the module, and they change from run to run. I
 - **Text contract**: commands and results are strings. A caller must read the text to know whether a command failed.
 - **Rules across modules**: an event does not guarantee that the other module did its work. In C#, the Sales and Inventory demo reserves stock before it accepts an order. The other languages do not connect these two modules.
 - **Data**: the demo modules keep their data in memory.
-- **Event permissions**: `AllowedPublishes` and `AllowedSubscribes` are declared but not checked.
+- **Trust**: access control and event permissions find mistakes in modules that you trust. They do not isolate a hostile module, because all modules share one process.
 - **Workflows**: the engine refuses two parallel runs of the same instance only in one process.
 - **Distribution**: the RabbitMQ adapter is a stub. It does not send messages.
 - **.NET 8**: vendor support ended on 2026-11-10. The move to .NET 10 is on the [roadmap](ROADMAP.md).

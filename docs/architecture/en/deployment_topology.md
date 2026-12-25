@@ -20,4 +20,6 @@ A Module group, like `Reporting`, consumes enormous CPU, needing its own indepen
   - In the original App, create a `ReportingProxyModule` implementing the exact same `"reports"` interface name.
   - The Proxy intercepts dispatches and fires them off via gRPC or HTTP to the new API.
   - Swap the `IEventBus` out for a `RabbitMqEventBusAdapter`.
-- **Result**: The core system believes `"reports"` is still local. Not a single line of business code elsewhere is rewritten. True Zero-change scaling.
+- **Result**: The core system believes `"reports"` is still local, so the caller code does not change.
+
+> **Limit**: this is safe only if no business rule spans both sides, as with a read-only `Reporting` module. If a rule spans both sides, for example "each order removes stock", a proxy or a message broker does not keep the rule. In the [Law Kernel experiments](../../research/law-kernel-experiment.md), this move lost stock without a crash. Use a reservation with compensation, or a transactional outbox if the target never refuses.

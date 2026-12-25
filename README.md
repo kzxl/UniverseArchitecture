@@ -16,6 +16,7 @@ To prove this architecture is production-ready, please consult our official engi
 - **📦 [Package Layering / Dùng cho Mono hay Micro?](docs/architecture/en/package_layering.md)** | [VIE](docs/architecture/vi/package_layering.md)
 - **🪐 [Modern SaaS Pillars (v5.0) / Trụ cột SaaS hiện đại](universe-modern-pillars.md)** | [VIE](universe-modern-pillars.vi.md) — 6 additive pillars: Identity, Multi-Tenant, Living Schema, Observability, Contract Evolution, Resilience
 - **🗓️ [Roadmap](ROADMAP.md)** — Backlog & future plans
+- **🧪 [Law Kernel (research)](docs/specification/law-kernel.md)** — Draft 0.4, not adopted. See [below](#-research-law-kernel)
 
 ---
 
@@ -63,7 +64,7 @@ Plugin truyền thống dễ bị version mismatch, conflict shared resource. **
 | 5 | **Indirect Communication** | **Event Bus / Mediator** — Module giao tiếp qua pub/sub, không import |
 | 6 | **Data Sovereignty** | Mỗi module sở hữu data riêng, không xâm phạm không gian module khác |
 | 7 | **Middleware & Lifecycle** | **Gravity**: Auth, Log tác động mọi module. **Star Lifecycle**: Init/Shutdown an toàn |
-| 8 | **Migration Path** | Module đủ lớn → tách thành service riêng, zero refactor |
+| 8 | **Migration Path** | A module can become a separate service. The caller code can stay the same only if no business rule spans both modules ([why](#-research-law-kernel)) |
 
 ---
 
@@ -356,10 +357,27 @@ ToolRegistry.Register(new YourTool());
 | Module independence | ⚠️ | ✅ | ✅ | ✅ |
 | Zero-change extension | ❌ | ✅ | ✅ | ✅ |
 | Single-process simplicity | ✅ | ✅ | ❌ | ✅ |
-| Migration to microservice | ❌ | ⚠️ | ✅ | ✅ |
+| Migration to microservice | ❌ | ⚠️ | ✅ | ⚠️ |
 | Cross-platform consistency | ❌ | ❌ | ⚠️ | ✅ |
 | Built-in acceptance test | ❌ | ❌ | ❌ | ✅ |
 | Performance overhead | Low | Low | High | **Low** |
+
+---
+
+## 🧪 Research: Law Kernel
+
+The v4.1 engine does not check what happens to a business rule when a module moves. The [Law Kernel](docs/specification/law-kernel.md) is a research draft that does. You declare the rules as data, and a checker decides whether a change of process, database, or interaction keeps them.
+
+| Interaction | Use it when | Guarantee |
+|---|---|---|
+| `Call` | Both units share one process and one database | Strict |
+| `Reserve` | The target can refuse, for example stock | Restored after a failure |
+| `Outbox` | The target never refuses, for example a ledger entry | Restored after a failure |
+| `Event` | Loss is acceptable | None |
+
+**Status**: the prototype kills real processes to test each guarantee, and no admitted case broke its rule. The advantage over a careful modular monolith was one case of nine. UA does not claim to be a new general architecture.
+
+[Specification](docs/specification/law-kernel.md) · [Experiments](docs/research/law-kernel-experiment.md) · [Comparison with other architectures](docs/research/architecture-comparison.md) · [Prototype](prototypes/law-kernel/README.md)
 
 ---
 

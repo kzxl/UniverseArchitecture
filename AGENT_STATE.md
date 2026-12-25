@@ -2,14 +2,15 @@
 
 **Repository**: `https://github.com/kzxl/UniverseArchitecture`  
 **Root Path**: `E:\15. Other\platform\UniverseArchitecture`  
-**Last Updated**: 2026-11-02  
-**Active Phase**: Phase 1 — Repository Audit & Critical Analysis  
+**Last Updated**: 2026-12-25  
+**Active Phase**: Phase 2 — First-Principles Research (Law Kernel)  
 
 ---
 
 ## 1. Current Phase Status
-- **Current Phase**: `Phase 1 — Repository Audit` (In Progress / Completed Audit Report).
-- **Primary Objective**: Thoroughly audit the existing Universe Architecture repository across documentation, architectural decisions, and all 4 language implementations (C#, Go, Python, TypeScript); identify existing vs. proposed capabilities; uncover core architectural contradictions and gaps; establish baseline persistence files.
+- **Current Phase**: `Phase 2 — First-Principles Research`. Phase 1 is complete.
+- **Phase 2 Result**: Law Kernel specification 0.4, prototype, and Experiments 1 to 4. DEC-009 is still Proposed.
+- **Phase 1 Objective**: Thoroughly audit the existing Universe Architecture repository across documentation, architectural decisions, and all 4 language implementations (C#, Go, Python, TypeScript); identify existing vs. proposed capabilities; uncover core architectural contradictions and gaps; establish baseline persistence files.
 
 ---
 
@@ -72,11 +73,14 @@ See full registry in [`docs/research/OPEN_QUESTIONS.md`](docs/research/OPEN_QUES
 - `docs/research/OPEN_QUESTIONS.md` (Created)
 - `docs/research/gap-analysis.md` (Created)
 - `docs/research/repository-audit.md` (Created)
+- `docs/specification/law-kernel.md`, `docs/research/law-kernel-experiment.md`, `docs/research/architecture-comparison.md`, `prototypes/law-kernel/` (Created in Phase 2)
 
 ---
 
 ## 7. Next Actions
-- [ ] Transition to **Phase 2 — First-Principles Research**:
+- [ ] Law Kernel: decide whether laws compare amounts, get changes from a second author, and then run one real business flow with stop criteria.
+- [ ] Decide on DEC-009.
+- [ ] Remaining topics of **Phase 2 — First-Principles Research**:
   - Address fundamental questions (What is a system? What defines an architectural boundary? Minimum requirements for autonomy?).
   - Formulate core architectural primitives (Identity, Boundary, State, Rule, Capability, Contract, Flow, Runtime).
   - Define formal autonomy dimensions (A0 to A3) and state governance models (Scenarios A through F).
@@ -95,7 +99,8 @@ See full registry in [`docs/research/OPEN_QUESTIONS.md`](docs/research/OPEN_QUES
 ---
 
 ## 9. Implementation Status
-- C# .NET 8 Demo: 48/49 tests pass (1 failure in `CalculatorModuleTests.Execute_UnknownCommand_ReturnsError` due to premature argument count check).
+- C# .NET 8 Demo (v4.1): 49/49 tests pass. .NET 8 support ended on 2026-11-10.
+- Law Kernel prototype (.NET 10): 53/53 tests pass. See `prototypes/law-kernel/README.md`.
 - Go Port: Complete basic CLI dispatch and in-memory eventbus.
 - Python Port: Complete basic CLI dispatch and in-memory eventbus.
 - TypeScript Port: Complete basic CLI dispatch and in-memory eventbus.

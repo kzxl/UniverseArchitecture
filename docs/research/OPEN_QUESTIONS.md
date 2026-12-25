@@ -28,12 +28,14 @@ This document tracks unresolved research problems, hypotheses under evaluation, 
   1. Separate schemas (`sales.Orders`, `inventory.Stock`) with strict database-level user permissions.
   2. Transactional Outbox pattern implemented at the database level.
   3. Logical virtual data contexts managed by Runtime Policy.
-- **Status**: To be evaluated in Phase 2.
+- **Partial answer**: the Law Kernel gives each state one owner unit, and the runtime refuses other access, also in a shared store. Code that opens its own database connection is not covered.
+- **Status**: Partly answered.
 
 ### RQ-04: Cross-Unit Consistency (The Order-Stock Dilemma)
 - **Context**: In `csharp/Modules/Sales` and `Inventory`, Sales publishes `OrderCreatedEvent`, and Inventory attempts to deduct stock in an event handler. If stock is 0, the deduction fails silently.
 - **Problem**: When is a local synchronous transaction acceptable, and when is an asynchronous coordinated Saga mandatory? What are the invariants for compensation?
-- **Status**: Needs rigorous formalization.
+- **Proposed answer**: [Law Kernel](../specification/law-kernel.md), section 5. A local transaction is acceptable if both units share one process and one store. If the target can refuse, use a reservation whose compensator never refuses. If the target never refuses, an outbox is sufficient.
+- **Status**: Tested with a prototype. Not adopted (DEC-009).
 
 ---
 

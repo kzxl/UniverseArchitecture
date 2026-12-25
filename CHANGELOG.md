@@ -2,6 +2,20 @@
 
 All notable changes to the Universe Architecture project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- **Law Kernel (research draft 0.4, not adopted)**: specification with five laws, four interactions (`Call`, `Event`, `Outbox`, `Reserve`), and runtime obligations R1 to R15 (`docs/specification/law-kernel.md`).
+- **Prototype** in `prototypes/law-kernel` (.NET 10, SQLite): checker, runtime, conventional baseline, and a lab that kills real processes.
+- **Experiment report and architecture comparison** in `docs/research/`.
+- **DEC-009** (Proposed) in the decision index.
+
+### Changed
+- **Migration claim corrected** in `README.md` and `deployment_topology.md` (EN/VI): a module can move without a change of its callers only if no business rule spans both sides.
+
+### Notes
+- The v4.1 engine and its public API are unchanged.
+
 ## [5.0.0-proposal] - 2026-05-31
 
 ### Added

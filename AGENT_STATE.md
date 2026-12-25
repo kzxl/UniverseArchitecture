@@ -100,7 +100,7 @@ See full registry in [`docs/research/OPEN_QUESTIONS.md`](docs/research/OPEN_QUES
 ---
 
 ## 9. Implementation Status
-- C# .NET 8 Demo (v4.1 with corrections, see `CHANGELOG.md`): 113/113 tests pass. .NET 8 support ended on 2026-11-10.
+- C# .NET 8 Demo (v4.1 with corrections, see `CHANGELOG.md`): 124/124 tests pass. .NET 8 support ended on 2026-11-10.
 - Law Kernel prototype (.NET 10): 53/53 tests pass. See `prototypes/law-kernel/README.md`.
 - Go Port: Complete basic CLI dispatch and in-memory eventbus.
 - Python Port: Complete basic CLI dispatch and in-memory eventbus.

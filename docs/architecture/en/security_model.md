@@ -18,7 +18,18 @@ For a nested route such as `hr.john`, the middleware of the root registry runs f
 **Limits**:
 - The host must set `context.Claims` in a middleware that runs before `AccessControlMiddleware`.
 - Code that has a reference to a module or to its `SubRegistry` can call it directly. The middleware of the levels above does not run for such a call.
-- `AllowedPublishes` and `AllowedSubscribes` are declared, but the engine does not check them.
+- These checks find mistakes in trusted modules. They do not isolate a hostile module, because all modules share one process.
+
+### Event permissions
+
+`AllowedPublishes` and `AllowedSubscribes` list the events that a module can use, by type name, by full type name, or with `*` for all events. The host turns on the check when it gives the module the bus from `registry.EventBusFor("sales")`:
+
+- An event that is not in the list throws `ModulePermissionException`. An empty list allows no events.
+- A module that does not implement `ISecureModule` has no limits.
+- The policy is read once for each registered module, so a module cannot extend its permissions while it runs.
+- A module can use the bus only while it is registered, but it can always unsubscribe.
+- `registry.EventBus` has no limits. A module that receives it is not checked.
+- Two events with the same short name are not distinguished. Use the full type name if this matters.
 
 Furthermore, **Nested Registries** allow inserting **Local Middlewares**, establishing Secure Enclaves (e.g., all `hr.*` commands require HR permissions, regardless of outer network status).
 

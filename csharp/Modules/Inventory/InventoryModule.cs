@@ -16,8 +16,17 @@ public sealed class StockChangedEvent
 /// InventoryModule — Quản lý kho (Data Sovereignty: chỉ module này access stock data).
 /// Demo Principle #6: Data Sovereignty + #5: EventBus communication.
 /// </summary>
-public sealed class InventoryModule : IModule, IModuleLifecycle
+public sealed class InventoryModule : ISecureModule, IModuleLifecycle
 {
+    private static readonly ModulePermissionPolicy Policy = new()
+    {
+        AllowedPublishes = [nameof(StockChangedEvent)],
+        AllowedSubscribes = [nameof(Sales.OrderPlacingEvent), nameof(Sales.OrderRejectedEvent), nameof(Sales.OrderCreatedEvent)],
+    };
+
+    /// <summary>Các event mà module này dùng.</summary>
+    public ModulePermissionPolicy GetPolicy() => Policy;
+
     private readonly IEventBus _eventBus;
 
     private readonly object _sync = new(); // không giữ lock khi publish

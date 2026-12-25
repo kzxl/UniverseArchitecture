@@ -18,7 +18,18 @@ Với route lồng nhau như `hr.john`, middleware của registry gốc chạy t
 **Giới hạn**:
 - Host phải gán `context.Claims` trong một middleware chạy trước `AccessControlMiddleware`.
 - Code giữ tham chiếu tới module hoặc `SubRegistry` của nó có thể gọi trực tiếp. Khi đó middleware của các tầng trên không chạy.
-- `AllowedPublishes` và `AllowedSubscribes` mới chỉ được khai báo, engine chưa kiểm tra.
+- Các kiểm tra này giúp phát hiện sai sót trong module đáng tin. Chúng không cô lập được module cố ý phá hoại, vì mọi module chạy chung một process.
+
+### Quyền event
+
+`AllowedPublishes` và `AllowedSubscribes` liệt kê những event mà module được dùng, theo tên type, tên type đầy đủ, hoặc `*` cho mọi event. Host bật kiểm tra bằng cách đưa cho module bus lấy từ `registry.EventBusFor("sales")`:
+
+- Event không có trong danh sách sẽ ném `ModulePermissionException`. Danh sách rỗng nghĩa là không được dùng event nào.
+- Module không cài đặt `ISecureModule` thì không bị giới hạn.
+- Policy chỉ được đọc một lần cho mỗi module đã đăng ký, nên module không thể tự nới quyền khi đang chạy.
+- Module chỉ dùng được bus khi đang được đăng ký, nhưng luôn được hủy subscribe.
+- `registry.EventBus` không bị giới hạn. Module nhận bus này sẽ không bị kiểm tra.
+- Hai event trùng tên ngắn sẽ không phân biệt được. Hãy dùng tên type đầy đủ nếu cần.
 
 Nhờ Registry con (Nested), chúng ta có thể chèn **Local Middleware** bảo vệ cục bộ cho một cụm Module (ví dụ cụm Tự Động Hóa chỉ chấp nhận lệnh nội mạng).
 

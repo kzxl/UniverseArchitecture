@@ -10,7 +10,14 @@ namespace UniverseDemo.Core
     public class ModulePermissionPolicy
     {
         public IReadOnlyList<string> RequiredClaims { get; init; } = Array.Empty<string>();
+
+        /// <summary>
+        /// Các event được subscribe: tên type (ngắn hoặc đầy đủ), hoặc "*". Rỗng = không event nào.
+        /// Chỉ có hiệu lực khi host đưa cho module bus từ <see cref="ModuleRegistry.EventBusFor"/>.
+        /// </summary>
         public IReadOnlyList<string> AllowedSubscribes { get; init; } = Array.Empty<string>();
+
+        /// <summary>Các event được publish. Quy tắc như <see cref="AllowedSubscribes"/>.</summary>
         public IReadOnlyList<string> AllowedPublishes { get; init; } = Array.Empty<string>();
         
         /// <summary>

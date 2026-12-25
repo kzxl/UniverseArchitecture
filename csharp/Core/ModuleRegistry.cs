@@ -18,6 +18,17 @@ public sealed class ModuleRegistry : IModuleDispatcher
     /// <summary>Event Bus — giao tiếp gián tiếp giữa modules.</summary>
     public EventBus EventBus { get; } = new();
 
+    /// <summary>
+    /// Event bus cho 1 module, có kiểm tra AllowedPublishes và AllowedSubscribes của module đó.
+    /// Truyền bus này vào constructor của module thay cho <see cref="EventBus"/> (bus của host, không giới hạn).
+    /// </summary>
+    /// <param name="moduleName">Tên của module sẽ nhận bus. Module có thể được đăng ký sau.</param>
+    public IEventBus EventBusFor(string moduleName)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(moduleName);
+        return new ModuleEventBus(this, EventBus, moduleName);
+    }
+
     /// <summary>Service Container — DI cho modules.</summary>
     public ServiceContainer Services { get; } = new();
 

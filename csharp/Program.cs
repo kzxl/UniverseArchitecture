@@ -36,13 +36,14 @@ registry.Register(new GreeterModule());
 registry.Register(new UniverseDemo.Modules.Organization.DepartmentModule());
 
 // Register NotifierModule with lifecycle (async)
-var notifier = new NotifierModule(registry.EventBus);
+// EventBusFor: mỗi module chỉ dùng được các event mà policy của nó khai báo
+var notifier = new NotifierModule(registry.EventBusFor("notifier"));
 await registry.RegisterAsync(notifier);
 
 // Register Enterprise modules with lifecycle
-var inventory = new InventoryModule(registry.EventBus);
+var inventory = new InventoryModule(registry.EventBusFor("inventory"));
 await registry.RegisterAsync(inventory);
-registry.Register(new SalesModule(registry.EventBus));
+registry.Register(new SalesModule(registry.EventBusFor("sales")));
 
 // ══════════════════ Info ══════════════════
 ConsoleHelper.PrintHeader("Universe Architecture — v4.0 (Enterprise Demo)");

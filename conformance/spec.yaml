@@ -83,6 +83,14 @@ tests:
     verify:
       - "no_exception_thrown"
 
+  - name: "Middleware that does not call next stops the module"
+    register: ["probe"]
+    middlewares: ["gate"]
+    dispatch: { module: "probe", command: "run", args: [] }
+    verify:
+      - "probe.calls == 0"
+      - "result is empty, or the text that the middleware set"
+
   # ═══════════════ Enterprise Scenario ═══════════════
 
   - name: "Sales create-order returns order ID"

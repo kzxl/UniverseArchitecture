@@ -144,6 +144,51 @@ public class ConformanceTests
         Assert.NotNull(result);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("refused")]
+    public void Middleware_ThatRefuses_StopsTheModule(string? reason)
+    {
+        var registry = new ModuleRegistry();
+        var probe = new ProbeModule();
+        var gate = new GateMiddleware(reason);
+        registry.Register(probe);
+        registry.AddMiddleware(gate);
+
+        Assert.Equal(reason ?? "", registry.Dispatch("probe", "run", []) ?? "");
+        Assert.Equal(0, probe.Calls);
+
+        gate.Open = true;
+        Assert.Equal("done", registry.Dispatch("probe", "run", []));
+        Assert.Equal(1, probe.Calls);
+    }
+
+    private sealed class ProbeModule : IModule
+    {
+        public int Calls { get; private set; }
+        public string Name => "probe";
+        public string Description => "Counts its calls";
+        public IReadOnlyList<string> Commands => ["run"];
+
+        public string Execute(string command, string[] args)
+        {
+            Calls++;
+            return "done";
+        }
+    }
+
+    private sealed class GateMiddleware(string? reason) : IMiddleware
+    {
+        public bool Open { get; set; }
+
+        public Task InvokeAsync(ModuleContext context, Func<Task> next)
+        {
+            if (Open) return next();
+            context.Result = reason;
+            return Task.CompletedTask;
+        }
+    }
+
     // ═══════════════ Enterprise Scenario ═══════════════
 
     [Fact]

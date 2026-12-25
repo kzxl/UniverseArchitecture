@@ -25,6 +25,7 @@ This document tracks all formal architectural and research decisions made across
 | **DEC-004** | Deprecation of String-Only Contract | **Approved** | Deprecate `string Execute(string, string[])` as the primary architectural primitive. Introduce the Hybrid Typed Contract model. | 2026-11-02 |
 | **DEC-005** | Transactional Coordination vs Pub/Sub | **Approved** | Forbid relying on pure fire-and-forget events for operations requiring transactional state consistency across Units. Introduce explicit Flows/Sagas. | 2026-11-02 |
 | **DEC-006** | In-Place Hardening (v4.1 Hardened Engine) | **Implemented** | Applied zero-breaking performance and structural upgrades: zero-allocation EventBus snapshot array (12M ops/s), thread-safe DI container, deadlock-safe Dispatch runner, and extended ModuleContext. | 2026-11-02 |
+| **DEC-009** | Law Kernel as the Core of a Distinct UA Style | **Proposed** | Five laws: declaration, inheritance, fidelity, preservation, evidence. Experiment 2 met no stop criterion, but the advantage over a careful modular monolith is one case of nine. Experiment 3 added a transactional outbox (version 0.3). Experiment 4 closed the gap of omitted work for states, but not for amounts (version 0.4). See [`law-kernel.md`](../specification/law-kernel.md), [`law-kernel-experiment.md`](../research/law-kernel-experiment.md), and [`architecture-comparison.md`](../research/architecture-comparison.md). | 2026-12-25 |
 
 ---
 

@@ -12,15 +12,22 @@ All notable changes to the Universe Architecture project will be documented in t
 - **Workflow instances (C#)**: `WorkflowEngine.RunAsync(workflow, instanceId)` and `ClearState(name, instanceId)`. Each instance has its own state. A finished instance does not run again.
 - **`OrderPlacingEvent` and `OrderRejectedEvent` (C# demo)**: Sales asks before it accepts an order, and Inventory reserves the stock or refuses.
 - **Tests for combined features** in `csharp/tests/CombinedBehaviorTests.cs`.
+- **`WorkflowPayload.Get<T>` (C#)**: reads a payload value before and after a resume, also for complex objects.
+- **Vietnamese README** (`README.vi.md`).
 
 ### Fixed
 - **Nested access control (C#)**: a route such as `hr.salary` now passes the middleware of every level, and `AccessControlMiddleware` checks the policy of every module on the route. Claims and the correlation id go to the nested registry.
 - **Repeated workflows (C#)**: a finished run no longer affects the next run. Before, the second run executed only the last step.
 - **Workflow compensation (C#)**: a crash during compensation continues the compensation. The final status is `Failed`, and `ErrorMessage` names each failed compensation.
+- **Damaged workflow state (C#)**: a state file that is damaged or cannot be read stops the run with an exception. Before, the workflow started again from the first step, so a payment could run twice.
+- **Interrupted save (C#)**: the state is written to a temporary file and then renamed, so a crash keeps the last complete state.
+- **Payload types (C#)**: simple payload values keep their type after a resume. Before, a cast such as `(string)payload["x"]` failed.
+- **TypeScript demo**: `npm start` works again. `package.json` now declares an ES module.
 - **Oversold stock (C# demo)**: an order above the stock is refused, also with parallel orders. A failed event subscriber no longer separates the order from the stock.
 - **Quantity below 1 (all languages)**: `sales create-order`, `inventory add`, and `inventory deduct` refuse it.
 
 ### Changed
+- **README rewritten** in English, without claims that the evidence does not support.
 - **Migration claim corrected** in `README.md` and `deployment_topology.md` (EN/VI): a module can move without a change of its callers only if no business rule spans both sides.
 
 ### Behavior changes
@@ -28,6 +35,7 @@ All notable changes to the Universe Architecture project will be documented in t
 - Root middleware now also runs for nested routes, so logs and timings contain more entries.
 - `RunAsync(workflow)` throws `InvalidOperationException` if the same workflow already runs in the process. Use an instance id to run it in parallel.
 - A compensated workflow returns `Failed`, not `Compensating`.
+- `RunAsync` throws `InvalidDataException` for a damaged state file, or for a saved step that the workflow no longer has. Check which steps ran, and then call `ClearState`.
 
 ### Notes
 - No public member of the v4.1 engine was removed or renamed.

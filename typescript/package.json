@@ -1,6 +1,7 @@
 {
   "name": "universe-demo",
   "version": "4.0.0",
+  "type": "module",
   "description": "Universe Architecture Pattern — TypeScript Demo",
   "main": "src/index.ts",
   "scripts": {

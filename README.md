@@ -1,372 +1,161 @@
 # 🌌 Universe Architecture
 
-> **Vũ trụ mở rộng vô hạn, phát hiện nền văn minh mới mà không phá vỡ quy luật vật lý.**
-> Áp dụng cho phần mềm: thêm module mới mà không phá vỡ kiến trúc hiện tại.
+**English** | [Tiếng Việt](README.vi.md)
 
-A modular, extensible software architecture pattern inspired by the universe's expansion model.
-Demonstrated across **4 languages** with identical behavior and benchmarks.
+> The universe expands without breaking the laws of physics.
+> Software can do the same: add a module without a change to the core or to the other modules.
 
-### 📚 Enterprise Architecture Documentation (v4.0)
-To prove this architecture is production-ready, please consult our official engineering proofs:
-- **[ADR Records (Decisions) / Giải trình Thiết kế](docs/architecture/en/adr_records.md)** | [VIE](docs/architecture/vi/adr_records.md)
-- **[Security & Threat Model / Mô hình Bảo mật](docs/architecture/en/security_model.md)** | [VIE](docs/architecture/vi/security_model.md)
-- **[Benchmark Report / Báo cáo Hiệu năng](docs/architecture/en/benchmark_report.md)** | [VIE](docs/architecture/vi/benchmark_report.md)
-- **[Scaling & Topology / Chuyển đổi Microservices](docs/architecture/en/deployment_topology.md)** | [VIE](docs/architecture/vi/deployment_topology.md)
-- **🔥 [v4.0 Future Proposals / Đề xuất tương lai](docs/architecture/en/future_proposals.md)** | [VIE](docs/architecture/vi/future_proposals.md)
-- **📦 [Package Layering / Dùng cho Mono hay Micro?](docs/architecture/en/package_layering.md)** | [VIE](docs/architecture/vi/package_layering.md)
-- **🪐 [Modern SaaS Pillars (v5.0) / Trụ cột SaaS hiện đại](universe-modern-pillars.md)** | [VIE](universe-modern-pillars.vi.md) — 6 additive pillars: Identity, Multi-Tenant, Living Schema, Observability, Contract Evolution, Resilience
-- **🗓️ [Roadmap](ROADMAP.md)** — Backlog & future plans
-- **🧪 [Law Kernel (research)](docs/specification/law-kernel.md)** — Draft 0.4, not adopted. See [below](#-research-law-kernel)
+Universe Architecture (UA) is a pattern for modular applications in one process. Each module implements one small interface and registers itself. The host sends commands to modules through a registry, and middleware applies shared rules to each command. This repository contains reference implementations in C#, Go, TypeScript, and Python.
 
----
+## Status
 
-## 📖 What is Universe Architecture?
+UA is a reference implementation and a research project. **It is not production-ready.**
 
-Universe Architecture (UA) là một **mô hình tổ chức phần mềm** lấy cảm hứng từ cách vũ trụ vận hành:
+| Use | Suitable today? |
+|---|---|
+| Learn modules, registries, middleware, and events | Yes |
+| Host for independent tools in one process, for example a desktop toolbox | Yes |
+| Business system in which one rule spans several modules, for example an ERP | No. See [Known limits](#known-limits) |
 
-| Vũ trụ | Phần mềm | Giải thích |
-|--------|----------|-----------|
-| 🔬 Quy luật vật lý | **Core Interfaces** | Bất biến, mọi thứ tuân thủ |
-| 🌌 Không-thời gian | **Shared Infrastructure** | Nền tảng modules "sống" trên |
-| 🌀 Thiên hà | **Module Category** | Nhóm liên quan, độc lập |
-| ⭐ Ngôi sao | **Individual Module** | Đơn vị tự chứa |
-| 🕳️ Hố đen | **Anti-pattern** (God class) | Nuốt chửng xung quanh |
+## Concepts
 
-### Why Not Plugin Architecture?
+| Universe | Software | Meaning |
+|---|---|---|
+| Laws of physics | Core interfaces | Small and stable. All modules obey them |
+| Space-time | Shared infrastructure | The registry, the event bus, and utilities |
+| Galaxy | Module category | A group of related modules |
+| Star | Module | A self-contained unit |
+| Gravity | Middleware | Applies to each command, and modules do not know about it |
+| Black hole | Anti-pattern | A class that absorbs everything around it |
 
-Plugin truyền thống dễ bị version mismatch, conflict shared resource. **Universe Architecture** vượt qua nhờ:
-
-1. **Interface ổn định** — backward-compatible
-2. **Module cô lập** — chạy "không gian" riêng
-3. **Core không biết có bao nhiêu module** — không hard-code
-4. **Shared infra = gravity** — kéo mọi thứ về đúng chỗ
-
----
-
-## 🧠 8 Core Principles
-
-```
-┌──────────────────── VŨ TRỤ ──────────────────────┐
-│                                                    │
-│  QUY LUẬT VẬT LÝ  →  KHÔNG GIAN  →  NỀN VĂN MINH │
-│  (Interfaces)         (Infra)        (Modules)     │
-│   Bất biến            Chỗ sống       Tự hình thành │
-│                                                    │
-└────────────────────────────────────────────────────┘
-```
+### The 8 core principles
 
 | # | Principle | Description |
-|:-:|-----------|-------------|
-| 1 | **Core Stable — Modules Volatile** | Core interfaces ít thay đổi. Modules thoải mái thêm/sửa/xóa |
-| 2 | **Module Independence** | `Module → Core ✅` · `Module → Module ❌` |
-| 3 | **Contract-First** | Mọi module tuân thủ cùng 1 interface (metadata + lifecycle) |
-| 4 | **Registry — Not Hard-coded** | Module tự đăng ký, tích hợp ServiceContainer (DI). |
-| 5 | **Indirect Communication** | **Event Bus / Mediator** — Module giao tiếp qua pub/sub, không import |
-| 6 | **Data Sovereignty** | Mỗi module sở hữu data riêng, không xâm phạm không gian module khác |
-| 7 | **Middleware & Lifecycle** | **Gravity**: Auth, Log tác động mọi module. **Star Lifecycle**: Init/Shutdown an toàn |
-| 8 | **Migration Path** | A module can become a separate service. The caller code can stay the same only if no business rule spans both modules ([why](#-research-law-kernel)) |
+|:-:|---|---|
+| 1 | Stable core, volatile modules | The core interfaces change rarely. Modules can be added, changed, or removed |
+| 2 | Module independence | A module depends on the core, not on other modules |
+| 3 | Contract first | All modules implement the same interface |
+| 4 | Registry | Modules are registered, not hard-coded |
+| 5 | Indirect communication | Modules use an event bus and do not call each other |
+| 6 | Data sovereignty | Each module owns its data |
+| 7 | Middleware and lifecycle | Middleware applies shared rules. Hooks start and stop modules safely |
+| 8 | Migration path | A module can become a separate service. Its callers stay the same only if no business rule spans both sides |
 
----
+The code enforces principles 3, 4, and 7. The other principles are conventions, and the reviewer must check them. [Full description](universe-plugin.md)
 
-## 📁 Project Structure (Tất Cả Ngôn Ngữ Giống Nhau)
+## Quick start
 
-```
-{language}/
-├── core/                    ← Quy luật vật lý (bất biến)
-│   ├── IModule              Interface mọi module tuân thủ
-│   └── ModuleRegistry       Trung tâm đăng ký & dispatch
-│
-├── modules/                 ← Các nền văn minh (tự chứa)
-│   ├── calculator/          Module tính toán
-│   ├── greeter/             Module chào hỏi
-│   ├── inventory/           🆕 Quản lý kho (Data Sovereignty)
-│   ├── sales/               🆕 Đơn hàng (EventBus pub/sub)
-│   └── notifier/            Lắng nghe events từ modules khác
-│
-├── shared/                  ← Không-thời gian (infrastructure)
-│   └── ConsoleHelper        Output utilities
-│
-├── conformance/             🆕 Cross-language conformance tests
-│
-└── main / Program           ← Entry point + benchmark
-```
+| Language | Requirement | Command |
+|---|---|---|
+| C# | .NET 8 | `cd csharp && dotnet run` |
+| Go | Go 1.22 or later | `cd go && go run .` |
+| TypeScript | Node.js | `cd typescript && npm install && npm start` |
+| Python | Python 3.10 or later | `cd python && python main.py` |
 
-**Thêm module mới = 1 folder + 1 dòng register. Zero changes to existing code.**
+Each demo shows the main features and then runs a benchmark.
 
----
+## Add a module
 
-## 🚀 Quick Start
-
-### C# (.NET 8)
-
-```bash
-cd csharp
-dotnet run
-```
-
-### Go
-
-```bash
-cd go
-go run .
-```
-
-### TypeScript (Node.js)
-
-```bash
-cd typescript
-npm install
-npx tsx src/index.ts
-```
-
-### Python (3.10+)
-
-```bash
-cd python
-python main.py
-```
-
----
-
-## 🔍 Core Pattern Comparison
-
-### IModule Interface
-
-<table>
-<tr><th>C#</th><th>Go</th></tr>
-<tr>
-<td>
+1. Write one class that implements `IModule`:
 
 ```csharp
-public interface IModule
+using UniverseDemo.Core;
+
+public sealed class ClockModule : IModule
 {
-    string Name { get; }
-    string Description { get; }
-    IReadOnlyList<string> Commands { get; }
-    string Execute(string command, string[] args);
+    public string Name => "clock";
+    public string Description => "Tells the time";
+    public IReadOnlyList<string> Commands => ["now"];
+
+    public string Execute(string command, string[] args) => command switch
+    {
+        "now" => DateTime.Now.ToString("HH:mm"),
+        _ => $"Unknown command: {command}"
+    };
 }
 ```
 
-</td>
-<td>
-
-```go
-type Module interface {
-    Name() string
-    Description() string
-    Commands() []string
-    Execute(command string, args []string) string
-}
-```
-
-</td>
-</tr>
-<tr><th>TypeScript</th><th>Python</th></tr>
-<tr>
-<td>
-
-```typescript
-export interface IModule {
-  readonly name: string;
-  readonly description: string;
-  readonly commands: readonly string[];
-  execute(command: string, args: string[]): string;
-}
-```
-
-</td>
-<td>
-
-```python
-class IModule(ABC):
-    @property
-    @abstractmethod
-    def name(self) -> str: ...
-    @property
-    @abstractmethod
-    def description(self) -> str: ...
-    @abstractmethod
-    def execute(self, command: str,
-                args: list[str]) -> str: ...
-```
-
-</td>
-</tr>
-</table>
-
-### Module Registration (1 Line Each)
+2. Register the module and send it a command:
 
 ```csharp
-// C#
-registry.Register(new CalculatorModule());
-registry.Register(new GreeterModule());
-// Thêm module mới? → registry.Register(new YourModule());
+var registry = new ModuleRegistry();
+registry.Register(new ClockModule());
+
+Console.WriteLine(registry.Dispatch("clock", "now", []));
 ```
 
-```go
-// Go
-registry.Register(&calculator.CalculatorModule{})
-registry.Register(&greeter.GreeterModule{})
-```
+No other file changes. The other languages use the same structure.
 
-```typescript
-// TypeScript
-registry.register(new CalculatorModule());
-registry.register(new GreeterModule());
-```
+## Features
 
-```python
-# Python
-registry.register(CalculatorModule())
-registry.register(GreeterModule())
-```
+| Feature | C# | Go | TypeScript | Python |
+|---|:-:|:-:|:-:|:-:|
+| Module registry, event bus, lifecycle hooks | ✅ | ✅ | ✅ | ✅ |
+| Middleware around each command | ✅ | ✅ | ✅ | ✅ |
+| Middleware that can refuse a command | ✅ | ✅ | ❌ | ❌ |
+| Nested registries, for example `hr.john` | ✅ | ❌ | ❌ | ❌ |
+| Access control with claims | ✅ | ❌ | ❌ | ❌ |
+| Workflows that resume after a crash and compensate after a failure | ✅ | ❌ | ❌ | ❌ |
+| Async modules, dependency injection, plugins | ✅ | ❌ | ❌ | ❌ |
 
-### Registry Dispatch (Zero Hard-Code)
+### Access control (C#)
 
-```
-registry.Dispatch("calculator", "add", ["10", "25"])
-→ "10 + 25 = 35"
+A module that implements `ISecureModule` declares the claims that a caller needs. `AccessControlMiddleware` checks the policy of each module on the route. The host must set `context.Claims` in a middleware that runs before it. See the [security model](docs/architecture/en/security_model.md).
 
-registry.Dispatch("greeter", "hello", ["Universe"])
-→ "👋 Hello, Universe! Welcome to the Universe!"
-```
-
----
-
-## ⚡ Performance Benchmark
-
-Each language runs a **5-phase benchmark** (1M iterations, 10K latency samples):
-
-### Phase 1: Warmup
-10,000 iterations to trigger JIT (C#, TypeScript) or warm caches.
-
-### Phase 2: Throughput (1M dispatch operations)
-
-| Scenario | C# .NET 8 | Go | TypeScript | Python |
-|----------|:---------:|:--:|:----------:|:------:|
-| calculator add | 1,778,151 | 2,266,552 | **17,493,925** | 760,352 |
-| calculator mul | 2,200,668 | 2,307,587 | **10,177,154** | 710,044 |
-| calculator div | 1,914,091 | 1,957,375 | **10,207,915** | 667,046 |
-| greeter hello | **16,130,515** | 5,108,142 | 12,261,243 | 2,060,008 |
-| greeter goodbye | 12,657,267 | 5,270,292 | **12,685,960** | 2,111,672 |
-
-> **Bold** = fastest per scenario. TypeScript V8 JIT wins on compute-heavy (calculator).
-> C# .NET 8 excels on string operations (greeter). Go is consistently ~2-5M ops/sec.
-
-### Phase 3: Latency Distribution (P50/P95/P99)
-
-| Language | Min (ns) | Avg (ns) | P50 (ns) | P95 (ns) | P99 (ns) |
-|----------|:--------:|:--------:|:--------:|:--------:|:--------:|
-| **C# .NET 8** | 400 | 456 | 400 | 500 | 900 |
-| **Go** | <100 | 466 | <100 | <100 | <100 |
-| **TypeScript** | 100 | 336 | 200 | 600 | 700 |
-| **Python** | 1,300 | 1,489 | 1,400 | 1,800 | 2,200 |
-
-> Latency per single dispatch call. All languages achieve **sub-microsecond** P50 (except Python ~1.4μs).
-
-### Phase 4: Registry Scalability (2 → 100 modules)
-
-| # Modules | C# ops/sec | Go ops/sec | TS ops/sec | Python ops/sec |
-|:---------:|:----------:|:----------:|:----------:|:--------------:|
-| 2 (base) | 2,541,638 | 2,271,000 | 20,924,004 | 769,000 |
-| 10 | 2,541,638 | 2,299,500 | 20,924,004 | 766,285 |
-| 40 | 2,568,132 | 2,153,960 | 20,111,013 | 768,650 |
-| 70 | 2,567,591 | 2,216,002 | 18,835,939 | 755,403 |
-| 100 | 2,525,864 | 2,157,650 | 16,084,928 | 740,616 |
-
-> **Key insight**: O(1) dictionary/map lookup means **near-zero overhead** even at 100 modules.
-> TypeScript shows slight degradation at 100 modules (~23%) while C#/Python stay flat.
-
-### Phase 5: Memory (C# only)
-- Registry with 1,000 modules: **~115 KB**
-- Per-module overhead: **~118 bytes**
-
-### Summary
-
-| Metric | C# .NET 8 | Go | TypeScript | Python |
-|--------|:---------:|:--:|:----------:|:------:|
-| Peak throughput | 16M ops/s | 5.3M ops/s | **22M ops/s** | 2.1M ops/s |
-| P50 latency | 400ns | <100ns | 200ns | 1,400ns |
-| Scalability (100 mod) | ~0% overhead | ~5% | ~23% | ~4% |
-| Relative | 🥈 | 🥉 | 🥇 | 4th |
-
----
-
-## 🧪 Acceptance Test
-
-### Test 1: Module Isolation
-> **Xóa hoàn toàn 1 module folder → app vẫn build & chạy.**
-> Nếu fail → còn coupling → cần refactor.
-
-### Test 2: Zero Core Changes
-> **Thêm module mới → không sửa code ở Core hay module khác.**
-> Chỉ cần: 1 file module + 1 dòng register.
-
-### Test 3: Consistent Behavior
-> **Mọi ngôn ngữ cho cùng output** (trừ benchmark numbers).
-> Chứng minh pattern là language-agnostic.
-
-### Test 4: Conformance Suite 🆕
-> **63 automated tests** across 4 languages verify behavioral parity.
-
-```bash
-# C# (18 tests)
-cd csharp/tests && dotnet test --filter ConformanceTests
-
-# Go (14 tests)
-cd go && go test ./conformance/ -v
-
-# Python (15 tests)
-cd python && python -m unittest conformance.test_conformance -v
-
-# TypeScript (16 tests)
-cd typescript && npx tsx src/conformance/conformance.test.ts
-```
-
-| Language | Tests | Status |
-|----------|:-----:|:------:|
-| C# | 18 | ✅ Pass |
-| Go | 14 | ✅ Pass |
-| Python | 15 | ✅ Pass |
-| TypeScript | 16 | ✅ Pass |
-
-## 🏗️ Real-World Applications
-
-Universe Architecture đã được áp dụng thành công trong:
-
-| Project | Platform | Modules |
-|---------|----------|:-------:|
-| **[NetTool](https://github.com/kzxl/NetTool)** | WPF + Go | 11 network tools |
-| **[XTranslate](https://github.com/kzxl/XTranslate)** | WPF .NET 8 | Translation engines, OCR |
-
-### Adding a New Module (Real Example — NetTool)
+### Workflows (C#)
 
 ```csharp
-// 1. Create Modules/YourTool/YourTool.cs — implements ITool
-// 2. Register in ShellViewModel.cs:
-ToolRegistry.Register(new YourTool());
-// Done! Tab appears automatically. Zero changes to other code.
+var engine = new WorkflowEngine("workflow_state");
+var state = await engine.RunAsync(new OrderWorkflow(), "ORD-1");
 ```
 
----
+- The engine saves its state before each step. After a crash, call `RunAsync` again to continue from that step.
+- The step that was active during the crash runs again, so **each step must be safe to repeat**.
+- If a step fails, the engine compensates the steps in reverse order and returns `Failed`.
+- A finished instance does not run again. Use a new instance id, or call `ClearState`.
+- If the state file is damaged, the engine throws `InvalidDataException` and does not start again by itself.
+- Simple payload values keep their type after a crash. Read other objects with `payload.Get<T>("key")`.
 
-## 📊 Pattern Comparison
+## Tests
 
-| Feature | MVC | Plugin | Microservices | Universe Arch |
-|---------|:---:|:------:|:-------------:|:------------:|
-| Module independence | ⚠️ | ✅ | ✅ | ✅ |
-| Zero-change extension | ❌ | ✅ | ✅ | ✅ |
-| Single-process simplicity | ✅ | ✅ | ❌ | ✅ |
-| Migration to microservice | ❌ | ⚠️ | ✅ | ⚠️ |
-| Cross-platform consistency | ❌ | ❌ | ⚠️ | ✅ |
-| Built-in acceptance test | ❌ | ❌ | ❌ | ✅ |
-| Performance overhead | Low | Low | High | **Low** |
+| Suite | Command | Result |
+|---|---|---|
+| C#, including 18 conformance tests | `cd csharp/tests && dotnet test` | 111 passed |
+| Go conformance | `cd go && go test ./...` | 16 passed |
+| TypeScript conformance | `cd typescript && npx tsx src/conformance/conformance.test.ts` | 23 checks passed |
+| Python conformance | `cd python && python -m unittest conformance.test_conformance` | 16 passed |
 
----
+The conformance suites follow [`conformance/spec.yaml`](conformance/spec.yaml), but each suite is a separate copy. The repository has no CI yet.
 
-## 🧪 Research: Law Kernel
+Use these checks for your own modules:
 
-The v4.1 engine does not check what happens to a business rule when a module moves. The [Law Kernel](docs/specification/law-kernel.md) is a research draft that does. You declare the rules as data, and a checker decides whether a change of process, database, or interaction keeps them.
+1. **Isolation**: remove one module. The application still builds and runs.
+2. **No core changes**: add one module. No file of the core or of another module changes.
+
+## Performance
+
+One run on 2026-12-25 with an Intel Core i5-10400 and Windows 10, in commands per second:
+
+| Scenario | C# (.NET 8) | Go 1.26 | TypeScript (Node.js 26) | Python 3.12 |
+|---|--:|--:|--:|--:|
+| `calculator add`, no middleware | 1,501,685 | 2,231,475 | 21,415,019 | 762,191 |
+| `greeter hello`, no middleware | 9,551,929 | 5,352,832 | 13,918,601 | 1,542,404 |
+
+These numbers include the work of the module, and they change from run to run. In C#, two middleware reduce the rate of `calculator add` to about 900,000 per second. The cost of a command is usually much smaller than the cost of a database or network call.
+
+## Known limits
+
+- **Text contract**: commands and results are strings. A caller must read the text to know whether a command failed.
+- **Rules across modules**: an event does not guarantee that the other module did its work. In C#, the Sales and Inventory demo reserves stock before it accepts an order. The other languages do not connect these two modules.
+- **Data**: the demo modules keep their data in memory.
+- **Event permissions**: `AllowedPublishes` and `AllowedSubscribes` are declared but not checked.
+- **Workflows**: the engine refuses two parallel runs of the same instance only in one process.
+- **Distribution**: the RabbitMQ adapter is a stub. It does not send messages.
+- **.NET 8**: vendor support ended on 2026-11-10. The move to .NET 10 is on the [roadmap](ROADMAP.md).
+
+## Research: Law Kernel
+
+The engine does not know what happens to a business rule when a module moves. The [Law Kernel](docs/specification/law-kernel.md) is a research draft that does. You declare the rules as data, and a checker decides whether a change of process, database, or interaction keeps them.
 
 | Interaction | Use it when | Guarantee |
 |---|---|---|
@@ -375,35 +164,40 @@ The v4.1 engine does not check what happens to a business rule when a module mov
 | `Outbox` | The target never refuses, for example a ledger entry | Restored after a failure |
 | `Event` | Loss is acceptable | None |
 
-**Status**: the prototype kills real processes to test each guarantee, and no admitted case broke its rule. The advantage over a careful modular monolith was one case of nine. UA does not claim to be a new general architecture.
+The prototype kills real processes to test each guarantee, and no admitted case broke its rule. The advantage over a careful modular monolith was one case of nine. The engine does not use the Law Kernel, and UA does not claim to be a new general architecture.
 
 [Specification](docs/specification/law-kernel.md) · [Experiments](docs/research/law-kernel-experiment.md) · [Comparison with other architectures](docs/research/architecture-comparison.md) · [Prototype](prototypes/law-kernel/README.md)
 
----
+## Repository structure
 
-## 📚 Further Reading
+```
+csharp/  go/  python/  typescript/   Reference implementations
+  core/                              Interfaces, registry, event bus, middleware
+  modules/                           calculator, greeter, notifier, sales, inventory
+conformance/                         Behavior that all languages share
+docs/                                Architecture, decisions, specification, research
+prototypes/law-kernel/               Research prototype (.NET 10)
+```
 
-Full documentation on the architecture principles, advanced patterns, and real-world mapping:
+## Documentation
 
-| 🇬🇧 English | 🇻🇳 Tiếng Việt |
-|:---|:---|
-| [Full Documentation](universe-plugin.md) | [Tài liệu đầy đủ](universe-plugin.vi.md) |
+| Topic | English | Tiếng Việt |
+|---|---|---|
+| Principles, patterns, and platform mapping | [Read](universe-plugin.md) | [Đọc](universe-plugin.vi.md) |
+| Architecture decisions | [Read](docs/architecture/en/adr_records.md) | [Đọc](docs/architecture/vi/adr_records.md) |
+| Security model | [Read](docs/architecture/en/security_model.md) | [Đọc](docs/architecture/vi/security_model.md) |
+| Deployment and scaling | [Read](docs/architecture/en/deployment_topology.md) | [Đọc](docs/architecture/vi/deployment_topology.md) |
+| Package layers | [Read](docs/architecture/en/package_layering.md) | [Đọc](docs/architecture/vi/package_layering.md) |
+| Benchmark report (v3.0) | [Read](docs/architecture/en/benchmark_report.md) | [Đọc](docs/architecture/vi/benchmark_report.md) |
+| Proposal: modern SaaS pillars (v5.0) | [Read](universe-modern-pillars.md) | [Đọc](universe-modern-pillars.vi.md) |
 
-**Key sections:**
-- [Core Principles](universe-plugin.md#2-eight-core-principles) — 8 principles mapped to universe metaphor
-- [Platform Mapping](universe-plugin.md#3-platform-mapping) — WinForms, Web API, WPF, Go, React, PHP
-- [Anti-Patterns](universe-plugin.md#4-anti-patterns--solutions) — How to detect and fix "black holes"
-- [Fractal Universe](universe-plugin.md#95-fractal-universe--universe-within-universe) — Self-similar at every scale
-- [Swappable Data Layer](universe-plugin.md#96-swappable-data-layer--change-fuel-without-redesigning-the-ship) — Infrastructure independence
+Some of these documents are older than this README. If they differ, this README is correct. See also the [changelog](CHANGELOG.md) and the [roadmap](ROADMAP.md).
 
----
+## Projects that use the pattern
 
-## 📄 License
+- [NetTool](https://github.com/kzxl/NetTool): network diagnostics and API testing (WPF and Go)
+- [XTranslate](https://github.com/kzxl/XTranslate): desktop translation (WPF)
 
-Apache License 2.0 — See [LICENSE](LICENSE) for details.
+## License
 
----
-
-<p align="center">
-  <strong>🌌 The Universe expands infinitely — so should your software.</strong>
-</p>
+[Apache License 2.0](LICENSE)

@@ -72,6 +72,9 @@ func (m *InventoryModule) addStock(args []string) string {
 	if err != nil {
 		return fmt.Sprintf("Error: invalid quantity '%s'", args[1])
 	}
+	if qty <= 0 {
+		return "Error: quantity must be greater than 0"
+	}
 	m.stock[pid] += qty
 	core.Publish(m.eventBus, StockChangedEvent{ProductID: pid, Quantity: qty, Action: "added"})
 	return fmt.Sprintf("✅ Added %d units to %s. New stock: %d", qty, pid, m.stock[pid])
@@ -86,6 +89,9 @@ func (m *InventoryModule) DeductStock(args []string) string {
 	qty, err := strconv.Atoi(args[1])
 	if err != nil {
 		return fmt.Sprintf("Error: invalid quantity '%s'", args[1])
+	}
+	if qty <= 0 {
+		return "Error: quantity must be greater than 0"
 	}
 	current, ok := m.stock[pid]
 	if !ok || current < qty {

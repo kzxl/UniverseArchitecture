@@ -143,7 +143,7 @@ universe check --path ./src   # Fitness Functions
 | Go EventBus `reflect` | Có thể refactor sang Go Generics pattern compile-safe hơn | Low |
 | C# `Dispatch()` sync fallback | Vẫn `GetAwaiter().GetResult()` khi có middleware — document rõ limitation | Low |
 | .NET 8 target | Support ended on 2026-11-10. Move the C# engine to .NET 10 LTS | High |
-| `Sales` and `Inventory` demo | Uses an event for a rule that needs a reservation, so an order can exceed the stock (DEC-005) | High |
+| `Sales` and `Inventory` demo | Corrected in C#: Inventory reserves the stock before Sales accepts the order. Go, Python, and TypeScript do not connect the two modules yet | Medium |
 | TS middleware sync-only | TS middleware `invoke()` đồng bộ, không hỗ trợ async middleware | Medium |
 | Python middleware sync-only | Tương tự TS — cần async middleware support | Medium |
 

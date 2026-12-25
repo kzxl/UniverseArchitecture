@@ -57,6 +57,9 @@ func (m *SalesModule) createOrder(args []string) string {
 	if err != nil {
 		return fmt.Sprintf("Error: invalid quantity '%s'", args[1])
 	}
+	if qty <= 0 {
+		return "Error: quantity must be greater than 0"
+	}
 
 	m.orderCounter++
 	orderID := fmt.Sprintf("ORD-%04d", m.orderCounter)

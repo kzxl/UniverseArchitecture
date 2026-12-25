@@ -104,3 +104,18 @@ tests:
     register: ["inventory"]
     dispatch: { module: "inventory", command: "list", args: [] }
     expect_contains: "PROD-001"
+
+  - name: "Sales create-order refuses quantity below 1"
+    register: ["sales"]
+    dispatch: { module: "sales", command: "create-order", args: ["PROD-001", "-50"] }
+    expect_contains: "greater than 0"
+
+  - name: "Inventory deduct refuses quantity below 1"
+    register: ["inventory"]
+    dispatch: { module: "inventory", command: "deduct", args: ["PROD-001", "-50"] }
+    expect_contains: "greater than 0"
+
+  - name: "Inventory add refuses quantity below 1"
+    register: ["inventory"]
+    dispatch: { module: "inventory", command: "add", args: ["PROD-001", "-50"] }
+    expect_contains: "greater than 0"

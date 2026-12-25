@@ -35,8 +35,14 @@ namespace UniverseDemo.Core
     public sealed class WorkflowState
     {
         public string WorkflowName { get; set; } = "";
+
+        /// <summary>Định danh của lần chạy. Null khi workflow chạy không có instance id.</summary>
+        public string? InstanceId { get; set; }
         public int CurrentStepIndex { get; set; }
         public WorkflowStatus Status { get; set; } = WorkflowStatus.Pending;
+
+        /// <summary>Bước đang rollback. Null khi không có rollback nào dang dở.</summary>
+        public int? CompensationIndex { get; set; }
         public Dictionary<string, object> Payload { get; set; } = new();
         public List<string> CompletedSteps { get; set; } = new();
         public string? ErrorMessage { get; set; }

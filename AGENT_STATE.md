@@ -54,6 +54,7 @@ See full registry in [`docs/research/OPEN_QUESTIONS.md`](docs/research/OPEN_QUES
    - Stated: `Module -> Core ✅` | `Module -> Module ❌`.
    - Reality: `InventoryModule.cs` directly imports `UniverseDemo.Modules.Sales.OrderCreatedEvent`.
 2. **Rule #6 ("Data Sovereignty") + Rule #5 ("Indirect Communication") vs Consistency**:
+   - **Corrected in the C# demo on 2026-12-25**: Sales asks with `OrderPlacingEvent`, and Inventory reserves the stock. In Go, Python, and TypeScript, Sales and Inventory are still not connected. The text below describes v4.1.
    - `SalesModule` creates and persists an order, then publishes `OrderCreatedEvent`.
    - `InventoryModule` handles the event and discovers insufficient stock. Deduction fails silently.
    - Result: Inconsistent state (phantom order with zero stock deduction). Pub/sub was abused for a coordinated business transaction.
@@ -99,7 +100,7 @@ See full registry in [`docs/research/OPEN_QUESTIONS.md`](docs/research/OPEN_QUES
 ---
 
 ## 9. Implementation Status
-- C# .NET 8 Demo (v4.1): 49/49 tests pass. .NET 8 support ended on 2026-11-10.
+- C# .NET 8 Demo (v4.1 with corrections, see `CHANGELOG.md`): 77/77 tests pass. .NET 8 support ended on 2026-11-10.
 - Law Kernel prototype (.NET 10): 53/53 tests pass. See `prototypes/law-kernel/README.md`.
 - Go Port: Complete basic CLI dispatch and in-memory eventbus.
 - Python Port: Complete basic CLI dispatch and in-memory eventbus.

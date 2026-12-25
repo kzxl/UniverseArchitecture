@@ -92,7 +92,7 @@ Không phải sửa file nào khác. Các ngôn ngữ còn lại có cấu trúc
 |---|:-:|:-:|:-:|:-:|
 | Registry, event bus, hook vòng đời | ✅ | ✅ | ✅ | ✅ |
 | Middleware bao quanh mỗi lệnh | ✅ | ✅ | ✅ | ✅ |
-| Middleware có thể từ chối lệnh | ✅ | ✅ | ❌ | ❌ |
+| Middleware có thể từ chối lệnh | ✅ | ✅ | ✅ | ✅ |
 | Registry lồng nhau, ví dụ `hr.john` | ✅ | ❌ | ❌ | ❌ |
 | Phân quyền bằng claim | ✅ | ❌ | ❌ | ❌ |
 | Workflow chạy tiếp sau crash và hoàn tác khi thất bại | ✅ | ❌ | ❌ | ❌ |
@@ -120,10 +120,10 @@ var state = await engine.RunAsync(new OrderWorkflow(), "ORD-1");
 
 | Bộ test | Lệnh | Kết quả |
 |---|---|---|
-| C#, gồm 18 conformance test | `cd csharp/tests && dotnet test` | 111 đạt |
-| Go conformance | `cd go && go test ./...` | 16 đạt |
-| TypeScript conformance | `cd typescript && npx tsx src/conformance/conformance.test.ts` | 23 kiểm tra đạt |
-| Python conformance | `cd python && python -m unittest conformance.test_conformance` | 16 đạt |
+| C#, gồm 20 conformance test | `cd csharp/tests && dotnet test` | 113 đạt |
+| Go conformance | `cd go && go test ./...` | 17 đạt |
+| TypeScript conformance | `cd typescript && npx tsx src/conformance/conformance.test.ts` | 27 kiểm tra đạt |
+| Python conformance | `cd python && python -m unittest conformance.test_conformance` | 18 đạt |
 
 Các bộ conformance viết theo [`conformance/spec.yaml`](conformance/spec.yaml), nhưng mỗi bộ là một bản chép riêng. Repo chưa có CI.
 

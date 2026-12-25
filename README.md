@@ -92,7 +92,7 @@ No other file changes. The other languages use the same structure.
 |---|:-:|:-:|:-:|:-:|
 | Module registry, event bus, lifecycle hooks | ✅ | ✅ | ✅ | ✅ |
 | Middleware around each command | ✅ | ✅ | ✅ | ✅ |
-| Middleware that can refuse a command | ✅ | ✅ | ❌ | ❌ |
+| Middleware that can refuse a command | ✅ | ✅ | ✅ | ✅ |
 | Nested registries, for example `hr.john` | ✅ | ❌ | ❌ | ❌ |
 | Access control with claims | ✅ | ❌ | ❌ | ❌ |
 | Workflows that resume after a crash and compensate after a failure | ✅ | ❌ | ❌ | ❌ |
@@ -120,10 +120,10 @@ var state = await engine.RunAsync(new OrderWorkflow(), "ORD-1");
 
 | Suite | Command | Result |
 |---|---|---|
-| C#, including 18 conformance tests | `cd csharp/tests && dotnet test` | 111 passed |
-| Go conformance | `cd go && go test ./...` | 16 passed |
-| TypeScript conformance | `cd typescript && npx tsx src/conformance/conformance.test.ts` | 23 checks passed |
-| Python conformance | `cd python && python -m unittest conformance.test_conformance` | 16 passed |
+| C#, including 20 conformance tests | `cd csharp/tests && dotnet test` | 113 passed |
+| Go conformance | `cd go && go test ./...` | 17 passed |
+| TypeScript conformance | `cd typescript && npx tsx src/conformance/conformance.test.ts` | 27 checks passed |
+| Python conformance | `cd python && python -m unittest conformance.test_conformance` | 18 passed |
 
 The conformance suites follow [`conformance/spec.yaml`](conformance/spec.yaml), but each suite is a separate copy. The repository has no CI yet.
 

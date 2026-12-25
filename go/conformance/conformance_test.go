@@ -143,6 +143,39 @@ func TestQuantityBelowOneIsRefused(t *testing.T) {
 	assertContains(t, r.Dispatch("inventory", "check", []string{"PROD-001"}), "100 units")
 }
 
+type probeModule struct{ calls int }
+
+func (p *probeModule) Name() string        { return "probe" }
+func (p *probeModule) Description() string { return "Counts its calls" }
+func (p *probeModule) Commands() []string  { return []string{"run"} }
+func (p *probeModule) Execute(command string, args []string) string {
+	p.calls++
+	return "done"
+}
+
+func TestMiddlewareThatRefusesStopsTheModule(t *testing.T) {
+	for _, reason := range []string{"", "refused"} {
+		probe := &probeModule{}
+		open := false
+		r := core.NewRegistry()
+		r.Register(probe)
+		r.AddMiddleware(core.MiddlewareFunc(func(ctx *core.ModuleContext, next func()) {
+			if open {
+				next()
+			} else {
+				ctx.Result = reason
+			}
+		}))
+		if got := r.Dispatch("probe", "run", nil); got != reason || probe.calls != 0 {
+			t.Errorf("refused: got %q after %d calls", got, probe.calls)
+		}
+		open = true
+		if got := r.Dispatch("probe", "run", nil); got != "done" || probe.calls != 1 {
+			t.Errorf("allowed: got %q after %d calls", got, probe.calls)
+		}
+	}
+}
+
 // ═══════════════ Helpers ═══════════════
 
 func createRegistry() *core.Registry {

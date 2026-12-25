@@ -89,6 +89,25 @@ console.log('\nEventBus:');
   assert(count === 1, 'EventBus Unsubscribe Stops Delivery');
 })();
 
+// ═══════════════ Middleware Refusal ═══════════════
+console.log('\nMiddleware Refusal:');
+
+for (const reason of [undefined, 'refused']) {
+  let calls = 0;
+  let open = false;
+  const r = new ModuleRegistry();
+  r.register({
+    name: 'probe', description: 'Counts its calls', commands: ['run'],
+    execute: () => { calls++; return 'done'; },
+  });
+  r.addMiddleware({ invoke: (context, next) => { if (open) next(); else context.result = reason; } });
+
+  const refused = r.dispatch('probe', 'run', []);
+  assert(refused === (reason ?? '') && calls === 0, `Refusal Stops The Module (reason: ${reason})`);
+  open = true;
+  assert(r.dispatch('probe', 'run', []) === 'done' && calls === 1, `Allowed Command Runs Once (reason: ${reason})`);
+}
+
 // ═══════════════ Enterprise Scenario ═══════════════
 console.log('\nEnterprise Scenario:');
 

@@ -22,6 +22,7 @@ All notable changes to the Universe Architecture project will be documented in t
 - **Damaged workflow state (C#)**: a state file that is damaged or cannot be read stops the run with an exception. Before, the workflow started again from the first step, so a payment could run twice.
 - **Interrupted save (C#)**: the state is written to a temporary file and then renamed, so a crash keeps the last complete state.
 - **Payload types (C#)**: simple payload values keep their type after a resume. Before, a cast such as `(string)payload["x"]` failed.
+- **Refused commands (Python, TypeScript)**: if a middleware stopped a command and did not set a result, the registry still ran the module. It now returns an empty string.
 - **TypeScript demo**: `npm start` works again. `package.json` now declares an ES module.
 - **Oversold stock (C# demo)**: an order above the stock is refused, also with parallel orders. A failed event subscriber no longer separates the order from the stock.
 - **Quantity below 1 (all languages)**: `sales create-order`, `inventory add`, and `inventory deduct` refuse it.

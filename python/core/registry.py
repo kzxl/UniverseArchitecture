@@ -52,7 +52,8 @@ class ModuleRegistry:
             args=args,
         )
         self._run_pipeline(context, module)
-        return context.result if context.result is not None else module.execute(command, args)
+        # Không có result = middleware đã chặn lệnh. Không bao giờ tự chạy module ở đây.
+        return context.result if context.result is not None else ""
 
     async def dispatch_async(self, module_name: str, command: str, args: list[str]) -> str:
         """Dispatch command (async). Cho phép module hỗ trợ async execution."""
@@ -70,7 +71,8 @@ class ModuleRegistry:
             args=args,
         )
         self._run_pipeline(context, module)
-        return context.result if context.result is not None else module.execute(command, args)
+        # Không có result = middleware đã chặn lệnh. Không bao giờ tự chạy module ở đây.
+        return context.result if context.result is not None else ""
 
     def _run_pipeline(self, context: ModuleContext, module: IModule) -> None:
         index = [-1]  # mutable counter

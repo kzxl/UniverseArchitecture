@@ -4,6 +4,7 @@ Run: python -m unittest conformance.test_conformance -v
 """
 import sys
 import os
+import asyncio
 import unittest
 
 # Add parent to path for imports
@@ -11,6 +12,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core.registry import ModuleRegistry
 from core.eventbus import EventBus
+from core.middleware import IMiddleware
+from core.module import IModule
 from modules.calculator import CalculatorModule
 from modules.greeter import GreeterModule
 from modules.inventory import InventoryModule
@@ -95,6 +98,54 @@ class EventBusTests(unittest.TestCase):
         bus.unsubscribe("TestEvent", handler)
         bus.publish("TestEvent", "second")
         self.assertEqual(count[0], 1)  # Should NOT increment
+
+
+class ProbeModule(IModule):
+    """Counts its calls."""
+    name = "probe"
+    description = "Counts its calls"
+    commands = ["run"]
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def execute(self, command: str, args: list[str]) -> str:
+        self.calls += 1
+        return "done"
+
+
+class GateMiddleware(IMiddleware):
+    def __init__(self, reason: str | None) -> None:
+        self.reason = reason
+        self.open = False
+
+    def invoke(self, context, next_fn) -> None:
+        if self.open:
+            next_fn()
+        else:
+            context.result = self.reason
+
+
+class MiddlewareRefusalTests(unittest.TestCase):
+    """A middleware that does not call next stops the module."""
+
+    def _check(self, dispatch) -> None:
+        for reason in (None, "refused"):
+            with self.subTest(reason=reason):
+                r, probe, gate = ModuleRegistry(), ProbeModule(), GateMiddleware(reason)
+                r.register(probe)
+                r.add_middleware(gate)
+                self.assertEqual(dispatch(r), reason or "")
+                self.assertEqual(probe.calls, 0)
+                gate.open = True
+                self.assertEqual(dispatch(r), "done")
+                self.assertEqual(probe.calls, 1)
+
+    def test_dispatch(self):
+        self._check(lambda r: r.dispatch("probe", "run", []))
+
+    def test_dispatch_async(self):
+        self._check(lambda r: asyncio.run(r.dispatch_async("probe", "run", [])))
 
 
 class EnterpriseScenarioTests(unittest.TestCase):

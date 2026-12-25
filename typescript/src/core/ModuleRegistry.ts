@@ -62,7 +62,8 @@ export class ModuleRegistry {
     };
     next();
 
-    return context.result ?? module.execute(command, args);
+    // Không có result = middleware đã chặn lệnh. Không bao giờ tự chạy module ở đây.
+    return context.result ?? '';
   }
 
   /** Shutdown all modules with lifecycle. */

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -44,6 +45,10 @@ namespace UniverseDemo.Core
         /// <summary>Bước đang rollback. Null khi không có rollback nào dang dở.</summary>
         public int? CompensationIndex { get; set; }
         public Dictionary<string, object> Payload { get; set; } = new();
+
+        /// <summary>Kiểu gốc của các giá trị trong Payload. Null trong file của v4.1.</summary>
+        [JsonInclude]
+        internal Dictionary<string, string>? PayloadTypes { get; set; }
         public List<string> CompletedSteps { get; set; } = new();
         public string? ErrorMessage { get; set; }
         public DateTimeOffset StartedAt { get; set; }

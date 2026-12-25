@@ -18,6 +18,8 @@ namespace UniverseDemo.Core
         // State files đang được dùng trong process này
         private static readonly ConcurrentDictionary<string, byte> Active = new(StringComparer.OrdinalIgnoreCase);
 
+        private static readonly JsonSerializerOptions StateFormat = new() { WriteIndented = true };
+
         private readonly string _stateDir;
 
         public WorkflowEngine(string stateDirectory = "workflow_state")
@@ -32,6 +34,7 @@ namespace UniverseDemo.Core
         /// Mỗi thời điểm chỉ 1 lần chạy cho mỗi workflow name. Nhiều đơn song song → dùng overload có instanceId.
         /// </summary>
         /// <exception cref="InvalidOperationException">Workflow này đang chạy.</exception>
+        /// <exception cref="InvalidDataException">State file bị hỏng. Kiểm tra các bước đã chạy rồi mới ClearState.</exception>
         public Task<WorkflowState> RunAsync(IWorkflowModule workflow) => RunExclusiveAsync(workflow, null);
 
         /// <summary>
@@ -41,6 +44,7 @@ namespace UniverseDemo.Core
         /// <param name="workflow">Workflow cần chạy.</param>
         /// <param name="instanceId">Chữ cái, chữ số, '-' và '_'. Không phân biệt hoa thường.</param>
         /// <exception cref="InvalidOperationException">Instance này đang chạy.</exception>
+        /// <exception cref="InvalidDataException">State file bị hỏng. Kiểm tra các bước đã chạy rồi mới ClearState.</exception>
         public Task<WorkflowState> RunAsync(IWorkflowModule workflow, string instanceId)
         {
             ArgumentNullException.ThrowIfNull(instanceId);
@@ -73,6 +77,11 @@ namespace UniverseDemo.Core
                 if (instanceId != null) return saved;
                 saved = null;
             }
+
+            if (saved != null && (!IsStep(saved.CurrentStepIndex) || (saved.CompensationIndex is int undo && !IsStep(undo))))
+                throw Damaged(StatePath(workflow.Name, instanceId), $"it points to a step that is not one of the {steps.Count} steps");
+
+            bool IsStep(int index) => index >= 0 && index < steps.Count;
 
             var state = saved ?? new WorkflowState
             {
@@ -185,28 +194,54 @@ namespace UniverseDemo.Core
             return Path.Combine(_stateDir, workflowName, $"{instanceId.ToLowerInvariant()}.json");
         }
 
+        /// <summary>
+        /// Null chỉ khi không có file. File hỏng hoặc không đọc được → exception: chạy lại từ đầu
+        /// có thể lặp lại bước đã xong (ví dụ: thanh toán hai lần).
+        /// </summary>
         private WorkflowState? LoadState(string workflowName, string? instanceId)
         {
             var path = StatePath(workflowName, instanceId);
             if (!File.Exists(path)) return null;
 
+            var json = File.ReadAllText(path);
             try
             {
-                var json = File.ReadAllText(path);
-                return JsonSerializer.Deserialize<WorkflowState>(json);
+                var state = JsonSerializer.Deserialize<WorkflowState>(json);
+                if (state is not { Payload: not null, CompletedSteps: not null }
+                    || !Enum.IsDefined(state.Status)
+                    || !string.Equals(state.WorkflowName, workflowName, StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(state.InstanceId, instanceId, StringComparison.OrdinalIgnoreCase))
+                    throw Damaged(path, "it is not a state of this workflow");
+
+                WorkflowPayload.RestoreTypes(state.Payload, state.PayloadTypes);
+                return state;
             }
-            catch
+            catch (JsonException ex)
             {
-                return null;
+                throw Damaged(path, ex.Message, ex);
             }
         }
 
+        private static InvalidDataException Damaged(string path, string reason, Exception? inner = null) =>
+            new($"Workflow state '{path}' cannot be used: {reason}. "
+                + "Check which steps already ran, and then call ClearState to start again.", inner);
+
+        /// <summary>
+        /// Ghi file tạm rồi đổi tên: crash giữa chừng vẫn còn nguyên checkpoint trước đó.
+        /// </summary>
         private void SaveState(WorkflowState state)
         {
             var path = StatePath(state.WorkflowName, state.InstanceId);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            var json = JsonSerializer.Serialize(state, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(path, json);
+            state.PayloadTypes = WorkflowPayload.DescribeTypes(state.Payload);
+
+            var temp = path + ".tmp";
+            using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(stream, state, StateFormat);
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(temp, path, overwrite: true);
         }
 
         /// <summary>Xóa state file (reset workflow).</summary>
@@ -223,6 +258,7 @@ namespace UniverseDemo.Core
         {
             var path = StatePath(workflowName, instanceId);
             if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path + ".tmp")) File.Delete(path + ".tmp");
         }
     }
 }

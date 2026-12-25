@@ -121,6 +121,19 @@ console.log('\nEnterprise Scenario:');
   assertContains(r.dispatch('inventory', 'list', []), 'PROD-001', 'Inventory List Products');
 })();
 
+(() => {
+  const bus = new EventBus();
+  const r = new ModuleRegistry();
+  r.register(new SalesModule(bus));
+  r.register(new InventoryModule(bus));
+  for (const qty of ['0', '-50']) {
+    assertContains(r.dispatch('sales', 'create-order', ['PROD-001', qty]), 'greater than 0', `Sales Refuses Quantity ${qty}`);
+    assertContains(r.dispatch('inventory', 'deduct', ['PROD-001', qty]), 'greater than 0', `Inventory Deduct Refuses ${qty}`);
+    assertContains(r.dispatch('inventory', 'add', ['PROD-001', qty]), 'greater than 0', `Inventory Add Refuses ${qty}`);
+  }
+  assertContains(r.dispatch('inventory', 'check', ['PROD-001']), '100 units', 'Refused Quantity Keeps Stock');
+})();
+
 // ═══════════════ Summary ═══════════════
 console.log(`\n${'═'.repeat(50)}`);
 console.log(`  Total: ${passed + failed}, Passed: ${passed}, Failed: ${failed}`);

@@ -42,6 +42,7 @@ export class InventoryModule implements IModule {
     const pid = args[0].toUpperCase();
     const qty = parseInt(args[1]);
     if (isNaN(qty)) return `Error: invalid quantity '${args[1]}'`;
+    if (qty <= 0) return 'Error: quantity must be greater than 0';
     this.stock.set(pid, (this.stock.get(pid) ?? 0) + qty);
     this.eventBus.publish('StockChanged', { productId: pid, quantity: qty, action: 'added' });
     return `✅ Added ${qty} units to ${pid}. New stock: ${this.stock.get(pid)}`;
@@ -52,6 +53,7 @@ export class InventoryModule implements IModule {
     const pid = args[0].toUpperCase();
     const qty = parseInt(args[1]);
     if (isNaN(qty)) return `Error: invalid quantity '${args[1]}'`;
+    if (qty <= 0) return 'Error: quantity must be greater than 0';
     const current = this.stock.get(pid) ?? 0;
     if (current < qty) return `❌ Insufficient stock for ${pid}. Available: ${current}`;
     this.stock.set(pid, current - qty);

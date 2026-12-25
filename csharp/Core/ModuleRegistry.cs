@@ -75,25 +75,15 @@ public sealed class ModuleRegistry : IModuleDispatcher
         return DispatchAsync(moduleName, command, args).GetAwaiter().GetResult();
     }
 
-    /// <summary>Dispatch async qua middleware pipeline. Hỗ trợ Nested Registry và Async Execution.</summary>
+    /// <summary>
+    /// Dispatch async qua middleware pipeline. Hỗ trợ Nested Registry và Async Execution.
+    /// Nested route ("hr.salary") đi qua middleware của MỌI tầng: root trước, rồi tới từng SubRegistry.
+    /// </summary>
     public async Task<string> DispatchAsync(string moduleName, string command, string[] args)
     {
-        // 1. Phân tích nested routing (Fractal Universe)
-        var parts = moduleName.Split('.', 2);
-        var rootModule = parts[0];
-        
-        if (!_modules.TryGetValue(rootModule, out var module))
-            throw new KeyNotFoundException($"Module '{rootModule}' not found. Available: {string.Join(", ", _modules.Keys)}");
+        // Route sai → exception trước khi middleware chạy
+        EnsureRouteExists(moduleName);
 
-        // 1b. Gửi tiếp xuống SubRegistry nếu có nested route
-        if (parts.Length > 1)
-        {
-            if (module is INestedModule nested)
-                return await nested.SubRegistry.DispatchAsync(parts[1], command, args).ConfigureAwait(false);
-            throw new InvalidOperationException($"Module '{rootModule}' does not support nested routing (Not an INestedModule).");
-        }
-
-        // 2. Build context
         var context = new ModuleContext
         {
             ModuleName = moduleName,
@@ -101,10 +91,27 @@ public sealed class ModuleRegistry : IModuleDispatcher
             Args = args
         };
 
-        // 3. Chạy pipeline (Lực hấp dẫn) → module executes at end of chain
-        await RunPipeline(context, module).ConfigureAwait(false);
+        await RunPipeline(context).ConfigureAwait(false);
         return context.Result!;
     }
+
+    private void EnsureRouteExists(string route)
+    {
+        var parts = route.Split('.', 2);
+        var module = FindModule(parts[0]);
+        if (parts.Length > 1)
+            GetSubRegistry(module).EnsureRouteExists(parts[1]);
+    }
+
+    private IModule FindModule(string name) =>
+        _modules.TryGetValue(name, out var module)
+            ? module
+            : throw new KeyNotFoundException($"Module '{name}' not found. Available: {string.Join(", ", _modules.Keys)}");
+
+    private static ModuleRegistry GetSubRegistry(IModule module) =>
+        module is INestedModule nested
+            ? nested.SubRegistry
+            : throw new InvalidOperationException($"Module '{module.Name}' does not support nested routing (Not an INestedModule).");
 
     /// <summary>Shutdown tất cả modules có lifecycle.</summary>
     public async Task ShutdownAsync()
@@ -119,7 +126,7 @@ public sealed class ModuleRegistry : IModuleDispatcher
         }
     }
 
-    private Task RunPipeline(ModuleContext context, IModule module)
+    private Task RunPipeline(ModuleContext context)
     {
         var index = -1;
 
@@ -130,17 +137,22 @@ public sealed class ModuleRegistry : IModuleDispatcher
                 return _middlewares[index].InvokeAsync(context, Next);
 
             // End of pipeline → execute module. context.Result available for middleware after next().
-            return ExecuteModuleAndSetResult(context, module);
+            return ExecuteRouteAndSetResult(context);
         }
 
         return Next();
     }
 
-    private async Task ExecuteModuleAndSetResult(ModuleContext context, IModule module)
+    private async Task ExecuteRouteAndSetResult(ModuleContext context)
     {
         try
         {
-            context.Result = await ExecuteModuleCore(module, context.Command, context.Args).ConfigureAwait(false);
+            var parts = context.ModuleName.Split('.', 2);
+            var module = FindModule(parts[0]);
+            if (parts.Length > 1)
+                await RunNested(context, GetSubRegistry(module), parts[1]).ConfigureAwait(false);
+            else
+                context.Result = await ExecuteModuleCore(module, context.Command, context.Args).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -148,6 +160,28 @@ public sealed class ModuleRegistry : IModuleDispatcher
             context.StatusCode = 500;
             throw;
         }
+    }
+
+    /// <summary>
+    /// Chạy pipeline của SubRegistry cho cùng một caller. Claims được copy: tầng dưới thấy quyền của caller
+    /// nhưng không thể cấp thêm quyền ngược lên tầng trên.
+    /// </summary>
+    private static async Task RunNested(ModuleContext parent, ModuleRegistry subRegistry, string route)
+    {
+        var child = new ModuleContext
+        {
+            ModuleName = route,
+            Command = parent.Command,
+            Args = parent.Args,
+            CorrelationId = parent.CorrelationId
+        };
+        child.Claims.UnionWith(parent.Claims);
+
+        await subRegistry.RunPipeline(child).ConfigureAwait(false);
+
+        parent.Result = child.Result;
+        parent.StatusCode = child.StatusCode;
+        parent.Exception = child.Exception;
     }
 
     private async Task<string> ExecuteModuleCore(IModule module, string command, string[] args,

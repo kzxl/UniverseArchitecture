@@ -130,6 +130,19 @@ func TestInventoryList(t *testing.T) {
 	assertContains(t, result, "PROD-001")
 }
 
+func TestQuantityBelowOneIsRefused(t *testing.T) {
+	bus := core.NewEventBus()
+	r := core.NewRegistry()
+	r.Register(sales.NewSalesModule(bus))
+	r.Register(inventory.NewInventoryModule(bus))
+	for _, qty := range []string{"0", "-50"} {
+		assertContains(t, r.Dispatch("sales", "create-order", []string{"PROD-001", qty}), "greater than 0")
+		assertContains(t, r.Dispatch("inventory", "deduct", []string{"PROD-001", qty}), "greater than 0")
+		assertContains(t, r.Dispatch("inventory", "add", []string{"PROD-001", qty}), "greater than 0")
+	}
+	assertContains(t, r.Dispatch("inventory", "check", []string{"PROD-001"}), "100 units")
+}
+
 // ═══════════════ Helpers ═══════════════
 
 func createRegistry() *core.Registry {

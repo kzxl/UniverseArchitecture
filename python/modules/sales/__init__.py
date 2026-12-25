@@ -42,6 +42,8 @@ class SalesModule(IModule):
             qty = int(args[1])
         except ValueError:
             return f"Error: invalid quantity '{args[1]}'"
+        if qty <= 0:
+            return "Error: quantity must be greater than 0"
 
         self._order_counter += 1
         order_id = f"ORD-{self._order_counter:04d}"

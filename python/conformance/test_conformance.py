@@ -128,6 +128,16 @@ class EnterpriseScenarioTests(unittest.TestCase):
         result = r.dispatch("inventory", "list", [])
         self.assertIn("PROD-001", result)
 
+    def test_quantity_below_one_is_refused(self):
+        bus = EventBus()
+        r = ModuleRegistry()
+        r.register(SalesModule(bus))
+        r.register(InventoryModule(bus))
+        for qty in ("0", "-50"):
+            for module, command in (("sales", "create-order"), ("inventory", "deduct"), ("inventory", "add")):
+                self.assertIn("greater than 0", r.dispatch(module, command, ["PROD-001", qty]))
+        self.assertIn("100 units", r.dispatch("inventory", "check", ["PROD-001"]))
+
 
 if __name__ == "__main__":
     unittest.main()

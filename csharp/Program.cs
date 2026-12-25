@@ -19,11 +19,13 @@ var registry = new ModuleRegistry();
 var loggingMw = new LoggingMiddleware();
 var timingMw = new TimingMiddleware();
 var errorMw = new ErrorHandlingMiddleware();
+var callerMw = new DemoCallerMiddleware();
 var authMw = new AccessControlMiddleware(registry); // New: Sandboxing
 
 registry.AddMiddleware(errorMw);      // Outermost — catches all errors
 registry.AddMiddleware(timingMw);      // Measures time
 registry.AddMiddleware(loggingMw);     // Innermost — logs before execute
+registry.AddMiddleware(callerMw);      // Identity — sets the claims of the caller
 registry.AddMiddleware(authMw);        // Security check
 
 // ── Register modules ──
@@ -55,6 +57,8 @@ foreach (var (name, module) in registry.GetAll())
 // ══════════════════ Phase 4 Demos ══════════════════
 ConsoleHelper.PrintHeader("Phase 4 Demos: Async, Nested, Permissions");
 
+// Nhân sự yêu cầu claim 'admin' cho mọi lệnh, kể cả khi gọi xuyên qua "hr"
+callerMw.Claims = ["admin"];
 Console.WriteLine("\n  ▶ [Async] Gửi lệnh ping_async (Task.Delay 500ms)...");
 var asyncResult = await registry.DispatchAsync("hr.john", "ping_async", []);
 Console.WriteLine($"  ✅ Ket qua: {asyncResult}");
@@ -68,19 +72,13 @@ var pingJane = await registry.DispatchAsync("hr.jane", "ping_async", []);
 Console.WriteLine($"  ✅ HR.Jane: {pingJane}");
 
 Console.WriteLine("\n  ▶ [Sandboxing] Caller MỚI thử lấy lương của John (KHÔNG chứa claim 'admin')...");
-try
-{
-    var salaryDenied = registry.Dispatch("hr.john", "salary", []);
-    Console.WriteLine($"  ❌ Bi chan: {salaryDenied}");
-}
-catch (Exception ex)
-{
-    Console.WriteLine($"  ❌ Ex: {ex.Message}");
-}
+callerMw.Claims = [];
+Console.WriteLine($"  ❌ Bi chan: {registry.Dispatch("hr.john", "salary", [])}");
 
-Console.WriteLine("\n  ▶ [Sandboxing] Caller thử CẤP QUYỀN 'admin' TRONG TEST (Mô phỏng bypass/context)...");
-// Note: Dispatch/DispatchAsync đều tạo mới context.
-// Giả lập AccessControlMiddleware cho phép truyền user claims qua scope => cần design thêm. Mặc định AccessDenied là đúng!
+Console.WriteLine("\n  ▶ [Sandboxing] Caller có claim 'admin' lấy lương của John...");
+callerMw.Claims = ["admin"];
+Console.WriteLine($"  ✅ Duoc phep: {registry.Dispatch("hr.john", "salary", [])}");
+callerMw.Claims = [];
 
 // ══════════════════ Enterprise Scenario Demo ══════════════════
 ConsoleHelper.PrintHeader("Enterprise Scenario: Sales → Inventory → Notification");
@@ -349,6 +347,18 @@ static long BenchmarkOps(ModuleRegistry reg, int iterations)
         reg.Dispatch("calculator", "add", ["1", "2"]);
     sw.Stop();
     return (long)(iterations / sw.Elapsed.TotalSeconds);
+}
+
+// Demo only: a real host sets the claims from an authenticated user
+class DemoCallerMiddleware : IMiddleware
+{
+    public string[] Claims { get; set; } = [];
+
+    public Task InvokeAsync(ModuleContext context, Func<Task> next)
+    {
+        context.Claims.UnionWith(Claims);
+        return next();
+    }
 }
 
 // Dummy module for scalability test

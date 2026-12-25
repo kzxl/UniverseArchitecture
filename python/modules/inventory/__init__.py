@@ -58,6 +58,8 @@ class InventoryModule(IModule):
             qty = int(args[1])
         except ValueError:
             return f"Error: invalid quantity '{args[1]}'"
+        if qty <= 0:
+            return "Error: quantity must be greater than 0"
         self._stock[pid] = self._stock.get(pid, 0) + qty
         self._event_bus.publish("StockChanged", {"product_id": pid, "quantity": qty, "action": "added"})
         return f"✅ Added {qty} units to {pid}. New stock: {self._stock[pid]}"
@@ -70,6 +72,8 @@ class InventoryModule(IModule):
             qty = int(args[1])
         except ValueError:
             return f"Error: invalid quantity '{args[1]}'"
+        if qty <= 0:
+            return "Error: quantity must be greater than 0"
         current = self._stock.get(pid, 0)
         if current < qty:
             return f"❌ Insufficient stock for {pid}. Available: {current}"

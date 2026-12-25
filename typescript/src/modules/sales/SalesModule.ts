@@ -28,6 +28,7 @@ export class SalesModule implements IModule {
     const pid = args[0].toUpperCase();
     const qty = parseInt(args[1]);
     if (isNaN(qty)) return `Error: invalid quantity '${args[1]}'`;
+    if (qty <= 0) return 'Error: quantity must be greater than 0';
 
     this.orderCounter++;
     const orderId = `ORD-${String(this.orderCounter).padStart(4, '0')}`;

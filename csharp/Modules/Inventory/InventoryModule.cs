@@ -20,6 +20,11 @@ public sealed class InventoryModule : IModule, IModuleLifecycle
 {
     private readonly IEventBus _eventBus;
 
+    private readonly object _sync = new(); // không giữ lock khi publish
+
+    // Số lượng đã trừ kho cho các đơn đang chờ kết quả (theo OrderId)
+    private readonly Dictionary<string, (string productId, int qty)> _reserved = [];
+
     // Simulated stock database (owned exclusively by this module)
     private readonly Dictionary<string, int> _stock = new()
     {
@@ -47,9 +52,10 @@ public sealed class InventoryModule : IModule, IModuleLifecycle
     {
         if (args.Length < 1) return "Error: usage: inventory check <productId>";
         var productId = args[0].ToUpper();
-        return _stock.TryGetValue(productId, out var qty)
-            ? $"📦 {productId}: {qty} units in stock"
-            : $"❌ Product '{productId}' not found";
+        lock (_sync)
+            return _stock.TryGetValue(productId, out var qty)
+                ? $"📦 {productId}: {qty} units in stock"
+                : $"❌ Product '{productId}' not found";
     }
 
     private string AddStock(string[] args)
@@ -58,9 +64,12 @@ public sealed class InventoryModule : IModule, IModuleLifecycle
         var productId = args[0].ToUpper();
         if (!int.TryParse(args[1], out var qty)) return $"Error: invalid quantity '{args[1]}'";
 
-        _stock[productId] = _stock.GetValueOrDefault(productId) + qty;
+        if (qty <= 0) return "Error: quantity must be greater than 0";
+
+        int stock;
+        lock (_sync) stock = _stock[productId] = _stock.GetValueOrDefault(productId) + qty;
         _eventBus.Publish(new StockChangedEvent { ProductId = productId, Quantity = qty, Action = "added" });
-        return $"✅ Added {qty} units to {productId}. New stock: {_stock[productId]}";
+        return $"✅ Added {qty} units to {productId}. New stock: {stock}";
     }
 
     /// <summary>Deduct stock — called internally or via dispatch. Publishes StockChangedEvent.</summary>
@@ -70,18 +79,40 @@ public sealed class InventoryModule : IModule, IModuleLifecycle
         var productId = args[0].ToUpper();
         if (!int.TryParse(args[1], out var qty)) return $"Error: invalid quantity '{args[1]}'";
 
-        if (!_stock.TryGetValue(productId, out var current) || current < qty)
-            return $"❌ Insufficient stock for {productId}. Available: {current}";
+        if (qty <= 0) return "Error: quantity must be greater than 0";
 
-        _stock[productId] = current - qty;
+        int remaining;
+        lock (_sync)
+            if (!TryTake(productId, qty, out remaining))
+                return $"❌ Insufficient stock for {productId}. Available: {remaining}";
+
+        PublishDeducted(productId, qty);
+        return $"📤 Deducted {qty} units from {productId}. Remaining: {remaining}";
+    }
+
+    /// <summary>Gọi khi đang giữ _sync. Trả về tồn kho sau khi trừ, hoặc tồn kho hiện tại nếu không đủ.</summary>
+    private bool TryTake(string productId, int qty, out int stock)
+    {
+        stock = _stock.GetValueOrDefault(productId);
+        if (stock < qty) return false;
+        _stock[productId] = stock -= qty;
+        return true;
+    }
+
+    private void PublishDeducted(string productId, int qty) =>
         _eventBus.Publish(new StockChangedEvent { ProductId = productId, Quantity = qty, Action = "deducted" });
-        return $"📤 Deducted {qty} units from {productId}. Remaining: {_stock[productId]}";
+
+    private KeyValuePair<string, int>[] Snapshot()
+    {
+        lock (_sync) return _stock.ToArray();
     }
 
     private string ListStock()
     {
-        if (_stock.Count == 0) return "📭 No products in stock.";
-        var lines = _stock.Select((kv, i) => $"  {i + 1}. {kv.Key}: {kv.Value} units");
+        var items = Snapshot();
+        if (items.Length == 0) return "📭 No products in stock.";
+        var lines = items.Select(
+            (o, i) => $"  {i + 1}. {o.Key}: {o.Value} units");
         return string.Join("\n", lines);
     }
 
@@ -90,14 +121,18 @@ public sealed class InventoryModule : IModule, IModuleLifecycle
 
     public Task OnInitialized()
     {
-        // Subscribe OrderCreatedEvent — auto-deduct stock when order is placed
+        // Giữ hàng trước khi đơn được nhận, để không bao giờ bán quá tồn kho
         // KHÔNG import SalesModule — chỉ biết event type (Principle #5)
+        _eventBus.Subscribe<Sales.OrderPlacingEvent>(OnOrderPlacing);
+        _eventBus.Subscribe<Sales.OrderRejectedEvent>(OnOrderRejected);
         _eventBus.Subscribe<Sales.OrderCreatedEvent>(OnOrderCreated);
         return Task.CompletedTask;
     }
 
     public Task OnShuttingDown()
     {
+        _eventBus.Unsubscribe<Sales.OrderPlacingEvent>(OnOrderPlacing);
+        _eventBus.Unsubscribe<Sales.OrderRejectedEvent>(OnOrderRejected);
         _eventBus.Unsubscribe<Sales.OrderCreatedEvent>(OnOrderCreated);
         return Task.CompletedTask;
     }
@@ -106,9 +141,34 @@ public sealed class InventoryModule : IModule, IModuleLifecycle
 
     // ── Event Handlers ──
 
+    private void OnOrderPlacing(Sales.OrderPlacingEvent e)
+    {
+        if (e.RejectionReason != null) return;
+        lock (_sync)
+        {
+            if (TryTake(e.ProductId, e.Quantity, out var stock))
+                _reserved[e.OrderId] = (e.ProductId, e.Quantity);
+            else
+                e.Reject($"Insufficient stock for {e.ProductId}. Available: {stock}");
+        }
+    }
+
+    private void OnOrderRejected(Sales.OrderRejectedEvent e)
+    {
+        lock (_sync)
+            if (_reserved.Remove(e.OrderId, out var r))
+                _stock[r.productId] += r.qty;
+    }
+
     private void OnOrderCreated(Sales.OrderCreatedEvent e)
     {
-        // Auto-deduct stock — gọi qua internal method, không qua Registry dispatch
-        DeductStock([e.ProductId, e.Quantity.ToString()]);
+        bool reserved;
+        lock (_sync) reserved = _reserved.Remove(e.OrderId);
+
+        if (reserved)
+            PublishDeducted(e.ProductId, e.Quantity);
+        else
+            // Publisher khác không hỏi trước bằng OrderPlacingEvent
+            DeductStock([e.ProductId, e.Quantity.ToString()]);
     }
 }

@@ -4,6 +4,28 @@ namespace UniverseDemo.Modules.Sales;
 
 // ── Events ──
 
+/// <summary>
+/// Câu hỏi đồng bộ trước khi nhận đơn: module sở hữu luật liên quan có thể Reject.
+/// Module đã giữ tài nguyên cho đơn phải trả lại khi nhận OrderRejectedEvent.
+/// Chỉ dùng được với event bus đồng bộ, cùng process.
+/// </summary>
+public sealed class OrderPlacingEvent
+{
+    public required string OrderId { get; init; }
+    public required string ProductId { get; init; }
+    public required int Quantity { get; init; }
+    public string? RejectionReason { get; private set; }
+
+    /// <summary>Từ chối đơn. Lý do đầu tiên được giữ lại.</summary>
+    public void Reject(string reason) => RejectionReason ??= reason;
+}
+
+/// <summary>Đơn bị từ chối (hoặc kiểm tra bị lỗi): không có đơn nào được tạo.</summary>
+public sealed class OrderRejectedEvent
+{
+    public required string OrderId { get; init; }
+}
+
 /// <summary>Event khi đơn hàng được tạo — các module khác subscribe để react.</summary>
 public sealed class OrderCreatedEvent
 {
@@ -14,13 +36,15 @@ public sealed class OrderCreatedEvent
 }
 
 /// <summary>
-/// SalesModule — Tạo đơn hàng, publish OrderCreatedEvent.
+/// SalesModule — Hỏi các module khác qua OrderPlacingEvent, tạo đơn hàng, publish OrderCreatedEvent.
+/// Không có module nào trả lời (ví dụ: không có Inventory) → đơn được nhận.
 /// Demo Principle #5: Indirect Communication + #6: Data Sovereignty.
 /// SalesModule KHÔNG import InventoryModule — chỉ publish event.
 /// </summary>
 public sealed class SalesModule : IModule
 {
     private readonly IEventBus _eventBus;
+    private readonly object _sync = new(); // không giữ lock khi publish
     private readonly List<(string orderId, string productId, int qty)> _orders = [];
     private int _orderCounter;
 
@@ -43,10 +67,23 @@ public sealed class SalesModule : IModule
         var productId = args[0].ToUpper();
         if (!int.TryParse(args[1], out var qty)) return $"Error: invalid quantity '{args[1]}'";
 
-        _orderCounter++;
-        var orderId = $"ORD-{_orderCounter:D4}";
+        if (qty <= 0) return "Error: quantity must be greater than 0";
 
-        _orders.Add((orderId, productId, qty));
+        var orderId = $"ORD-{Interlocked.Increment(ref _orderCounter):D4}";
+        var placing = new OrderPlacingEvent { OrderId = orderId, ProductId = productId, Quantity = qty };
+        var accepted = false;
+        try
+        {
+            _eventBus.Publish(placing);
+            accepted = placing.RejectionReason == null;
+        }
+        finally
+        {
+            if (!accepted) _eventBus.Publish(new OrderRejectedEvent { OrderId = orderId });
+        }
+        if (!accepted) return $"❌ Order rejected: {placing.RejectionReason}";
+
+        lock (_sync) _orders.Add((orderId, productId, qty));
 
         // Publish event — InventoryModule và NotifierModule sẽ react
         // SalesModule KHÔNG biết ai sẽ nhận event này (Principle #5)
@@ -60,10 +97,17 @@ public sealed class SalesModule : IModule
         return $"🛒 Order {orderId} created: {qty}x {productId}";
     }
 
+    private (string orderId, string productId, int qty)[] Snapshot()
+    {
+        lock (_sync) return _orders.ToArray();
+    }
+
     private string ListOrders()
     {
-        if (_orders.Count == 0) return "📭 No orders yet.";
-        var lines = _orders.Select((o, i) => $"  {i + 1}. {o.orderId}: {o.qty}x {o.productId}");
+        var items = Snapshot();
+        if (items.Length == 0) return "📭 No orders yet.";
+        var lines = items.Select(
+            (o, i) => $"  {i + 1}. {o.orderId}: {o.qty}x {o.productId}");
         return string.Join("\n", lines);
     }
 }

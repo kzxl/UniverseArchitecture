@@ -30,6 +30,6 @@ This document tracks all formal architectural and research decisions made across
 ---
 
 ## Future Decisions to Formalize
-- **DEC-006**: State Governance Model for Shared Databases (Schema isolation vs Table ownership vs Outbox).
+- **DEC-010**: State Governance Model for Shared Databases (Schema isolation vs Table ownership vs Outbox).
 - **DEC-007**: Universal IDL and Code-First Schema Generation specification.
-- **DEC-008**: Conformance Profile definitions (UA-Core, UA-Managed, UA-Distributed, UA-Extended).
+- **DEC-008**: Conformance Profile definitions (UA-Core, UA-Managed, UA-Distributed, UA-Extended). The Law Kernel draft, section 6.3, proposes the first three.

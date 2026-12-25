@@ -1,12 +1,27 @@
 # 🌌 Universe Architecture — Roadmap
 
-> Cập nhật: 2026-03-30 | Version hiện tại: v4.0
+> Updated: 2026-12-25 | Current engine: v4.1 | Research: Law Kernel draft 0.4
 
 ## ✅ Đã hoàn thành (v4.0)
 
 - [x] **Enterprise Scenario Demo** — Sales→Inventory→Notification flow (4 ngôn ngữ)
 - [x] **Conformance Test Suite** — `spec.yaml` + runners C#/Go/Python/TypeScript (63 tests, ALL PASS)
 - [x] **Technical Fixes** — Sync fast-path, pipeline consistency, CancellationToken, async dispatch Python
+
+---
+
+## 🧪 Research Track: Law Kernel
+
+See the [specification](docs/specification/law-kernel.md) and the [experiment report](docs/research/law-kernel-experiment.md).
+
+- [x] Specification with five laws and kill-test evidence
+- [x] Comparison with a modular monolith that uses ArchUnitNET
+- [x] Transactional outbox
+- [x] Detection of omitted work, at the level of a state
+- [ ] Decide whether laws compare amounts, for example units removed and units ordered
+- [ ] Ten changes written by a person other than the author
+- [ ] Trial with one real business flow, with stop criteria
+- [ ] Decide on DEC-009: adopt, reduce, or stop
 
 ---
 
@@ -127,7 +142,8 @@ universe check --path ./src   # Fitness Functions
 |------|--------|:--------:|
 | Go EventBus `reflect` | Có thể refactor sang Go Generics pattern compile-safe hơn | Low |
 | C# `Dispatch()` sync fallback | Vẫn `GetAwaiter().GetResult()` khi có middleware — document rõ limitation | Low |
-| Pre-existing test failure | `CalculatorModule.Execute_UnknownCommand_ReturnsError` — args check trước switch | Low |
+| .NET 8 target | Support ended on 2026-11-10. Move the C# engine to .NET 10 LTS | High |
+| `Sales` and `Inventory` demo | Uses an event for a rule that needs a reservation, so an order can exceed the stock (DEC-005) | High |
 | TS middleware sync-only | TS middleware `invoke()` đồng bộ, không hỗ trợ async middleware | Medium |
 | Python middleware sync-only | Tương tự TS — cần async middleware support | Medium |
 

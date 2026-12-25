@@ -18,4 +18,6 @@ Một Core Module quá tải, cần tách ra API riêng.
   - Tách thư mục chức năng đó ra 1 WebAPI riêng.
   - Viết 1 Proxy Module ở App cũ, hứng lệnh và đẩy sang WebAPI kia qua gRPC/HTTP.
   - Sử dụng `RabbitMqEventBus` thay cho In-Memory.
-- **Lợi ích**: Code gọi từ các module khác không cần sửa bất kỳ chữ nào vì Contract của Proxy vẫn y chang bản gốc. Phép mầu Zero-change Extension đã xảy ra.
+- **Lợi ích**: Code gọi từ các module khác không cần sửa bất kỳ chữ nào vì Contract của Proxy vẫn y chang bản gốc.
+
+> **Giới hạn**: cách này chỉ an toàn khi không có luật nghiệp vụ nào nằm trên cả hai phía, ví dụ module báo cáo chỉ đọc. Nếu có, ví dụ "mỗi đơn hàng phải trừ kho", thì Proxy hay message broker không giữ được luật. Trong [thử nghiệm Law Kernel](../../research/law-kernel-experiment.md), tách như vậy làm mất tồn kho dù không có sự cố nào. Hãy dùng giữ chỗ có hoàn trả, hoặc transactional outbox nếu bên nhận không bao giờ từ chối.

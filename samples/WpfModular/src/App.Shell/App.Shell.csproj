@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+
+  <!-- Shell là nơi duy nhất tham chiếu các module. -->
+  <ItemGroup>
+    <ProjectReference Include="..\App.Contracts\App.Contracts.csproj" />
+    <ProjectReference Include="..\Modules\Sales\Sales.Wpf\Sales.Wpf.csproj" />
+    <ProjectReference Include="..\Modules\Sales\Sales.Contracts\Sales.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

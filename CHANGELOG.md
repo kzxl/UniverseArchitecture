@@ -5,6 +5,7 @@ All notable changes to the Universe Architecture project will be documented in t
 ## [Unreleased]
 
 ### Added
+- **WPF sample** in `samples/WpfModular` (.NET 9).
 - **Law Kernel (research draft 0.4, not adopted)**: specification with five laws, four interactions (`Call`, `Event`, `Outbox`, `Reserve`), and runtime obligations R1 to R15 (`docs/specification/law-kernel.md`).
 - **Prototype** in `prototypes/law-kernel` (.NET 10, SQLite): checker, runtime, conventional baseline, and a lab that kills real processes.
 - **Experiment report and architecture comparison** in `docs/research/`.
